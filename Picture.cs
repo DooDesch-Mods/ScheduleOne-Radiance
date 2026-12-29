@@ -118,7 +118,7 @@ internal static class Picture
     private static void Settle(CommandBuffer cmd, int k, Camera cam, Trace t, float keep)
     {
         Frame(cmd, k, cam, t);
-        cmd.SetComputeFloatParam(Cs, "_Keep", _havePast ? keep : 1);
+        cmd.SetComputeFloatParam(Cs, "_Keep", _havePast ? Scene.Keep(keep) : 1);
         Tex(cmd, k, "_In", t.Raw); Tex(cmd, k, "_Past", t.Kept[1 - _flip]); Tex(cmd, k, "_PastGuide", t.Guide[1 - _flip]);
         Tex(cmd, k, "_Guide", t.Guide[_flip]); Tex(cmd, k, "_Out", t.Kept[_flip]);
         Run(cmd, k, t);
@@ -291,7 +291,7 @@ internal static class Picture
         // Any fitted picture will do for the shared values, the meter has no size of its own.
         if (Gi.Raw == null) return;
         Frame(cmd, KMeter, cam, Gi);
-        cmd.SetComputeFloatParam(Cs, "_MeterBlend", _havePast ? 1 - Mathf.Exp(-Time.unscaledDeltaTime * 2) : 1);
+        cmd.SetComputeFloatParam(Cs, "_MeterBlend", _havePast ? 1 - Mathf.Exp(-Time.unscaledDeltaTime * (Scene.Rushing ? 8 : 2)) : 1);
         cmd.SetComputeFloatParam(Cs, "_MeterMax", Lab.V("evenmax"));
         Tex(cmd, KMeter, "_Meter", _meter);
         cmd.DispatchCompute(Cs, KMeter, 1, 1, 1);

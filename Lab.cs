@@ -72,7 +72,7 @@ internal static partial class Lab
         Game.Begin();
         // The first traced frame comes before the game's first copy of the picture. A compute step with an unset texture does not run.
         if (Shader.GetGlobalTexture("_CameraOpaqueTexture") == null) Shader.SetGlobalTexture("_CameraOpaqueTexture", Sky.Blank);
-        if (!On) Core.Log.Msg("on");
+        if (!On) { Core.Log.Msg("on"); _jumped = true; }
         On = true;
         Picture.Forget();
     }
@@ -83,7 +83,7 @@ internal static partial class Lab
         if (!_world || _inWorld || !_ready) return;
         var load = Il2CppScheduleOne.DevUtilities.Singleton<Il2CppScheduleOne.Persistence.LoadManager>.Instance;
         if (load == null || !load.IsGameLoaded || Camera.main == null) return;
-        _inWorld = true;
+        _inWorld = _jumped = true;
         try
         {
             if (Sky.Blank != null) { Sky.Probe(); Scene.Known.Clear(); Scene.Collect(); } // a second world in the same session
@@ -121,6 +121,24 @@ internal static partial class Lab
         return _backrooms != null && _backrooms();
     }
 
+    private static bool _jumped;
+    private static Vector3 _at;
+
+    /// <summary>
+    /// True when the camera is suddenly somewhere else: a world was loaded, the player was teleported or the effect was switched
+    /// on. No car comes near this speed. The time is the one the game moves things by, which stays short when a frame hangs.
+    /// </summary>
+    private static bool Jumped(Vector3 at)
+    {
+        bool jump = _jumped || (at - _at).magnitude > 8 + 50 * Time.deltaTime;
+#if DEBUG
+        if (jump) Core.Log.Msg($"light: the camera jumped {(at - _at).magnitude:0} m");
+#endif
+        _jumped = false;
+        _at = at;
+        return jump;
+    }
+
     internal static void Tick()
     {
         if (_ready) Carrier.TryInstall();
@@ -131,7 +149,9 @@ internal static partial class Lab
         Sky.Tick(at);
         Rain.Tick();
         Scene.PickSun();
-        Style.Roof(at);
+        bool jump = Jumped(at);
+        if (jump) { Scene.Rush(); Lamps.LookAtAll(); Picture.Forget(); }
+        Style.Roof(at, jump);
         if (V("voxels") > 0) Cost.Time("lamps", () => Lamps.Tick(at));
         if (V("voxels") > 0) Cost.Time("voxels", () => Scene.Step(at, (int)V("draws")));
     }

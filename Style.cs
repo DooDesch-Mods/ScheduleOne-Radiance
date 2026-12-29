@@ -69,16 +69,17 @@ internal static class Style
     private static float _roof, _looked;
     private static readonly Vector3[] Upwards = { new(0, 1, 0), new(0.5f, 1, 0.2f), new(-0.5f, 1, -0.2f), new(0.2f, 1, -0.5f), new(-0.2f, 1, 0.5f) };
 
-    internal static void Roof(Vector3 at)
+    /// <param name="now">Takes the new value at once instead of blending over a second.</param>
+    internal static void Roof(Vector3 at, bool now)
     {
-        if (Time.unscaledTime - _looked > 0.25f)
+        if (now || Time.unscaledTime - _looked > 0.25f)
         {
             _looked = Time.unscaledTime;
             int hits = 0;
             foreach (var d in Upwards) if (Physics.Raycast(at + new Vector3(0, 0.3f, 0), d, 25, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) hits++;
             _roof = Mathf.Clamp01((hits - 2) / 2f);
         }
-        Inside = Mathf.MoveTowards(Inside, _roof, Time.unscaledDeltaTime);
+        Inside = now ? _roof : Mathf.MoveTowards(Inside, _roof, Time.unscaledDeltaTime);
     }
 
     private static Light _sun;
