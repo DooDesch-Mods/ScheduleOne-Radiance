@@ -27,6 +27,7 @@ internal static class Lamps
     private static readonly Il2CppStructArray<Vector4> At = new(Most), Tint = new(Most), Dir = new(Most), Cone = new(Most);
     private static readonly Il2CppStructArray<Vector4> HotAt = new(MostHot), HotTint = new(MostHot), HotDir = new(MostHot), HotCone = new(MostHot);
     private static int _count, _hot, _turn, _hidden;
+    private static bool _all;
     private static float _listed;
     private static Il2CppArrayBase<Light> _found;
     private static int _foundAt, _sorted;
@@ -88,6 +89,9 @@ internal static class Lamps
         a.On = on;
     }
 
+    /// <summary>Looks at every lamp in the next frame, for a camera that is suddenly somewhere else.</summary>
+    internal static void LookAtAll() => _all = true;
+
     /// <summary>Once per frame. Asking the engine is slow, so far lamps take turns and near ones are read in one frame out of twelve or more.</summary>
     internal static void Tick(Vector3 cam)
     {
@@ -105,7 +109,7 @@ internal static class Lamps
             var l = _found[_foundAt++];
             if (l != null && !Ids.Contains(l.GetInstanceID())) Add(l);
         }
-        for (int i = Mathf.Min(All.Count, Close.Count == 0 ? All.Count : All.Count / 60 + 1); i > 0; i--)
+        for (int i = Mathf.Min(All.Count, _all || Close.Count == 0 ? All.Count : All.Count / 60 + 1); i > 0; i--)
         {
             var a = All[_turn++ % All.Count];
             if (a.L == null) continue;
@@ -115,7 +119,8 @@ internal static class Lamps
             a.Near = near;
         }
         int turn = Time.frameCount;
-        bool more = false;
+        bool more = _all;
+        _all = false;
         int every = Mathf.Max(1, (int)Lab.V("lampturn"));
         foreach (var a in Close)
         {

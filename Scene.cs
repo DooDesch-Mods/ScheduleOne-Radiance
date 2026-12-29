@@ -40,6 +40,21 @@ internal static class Scene
     private static Vector3 _lastCam;
     private static float _started, _worst;
     internal static bool Ready;
+
+    // After a jump of the camera nothing that was gathered around it is of use. The boxes are then filled one after the other
+    // as fast as at the start, and the light in them starts as a mean over few passes and gets calmer with every one.
+    private const float Settled = 12;
+    private static int _fill;
+    private static float _passes = 1, _filled, _rushed;
+
+    /// <summary>True for about a second after a jump, while the light builds up.</summary>
+    internal static bool Rushing => _fill < Levels || (_passes < Settled && Time.unscaledTime - _filled < 3);
+
+    /// <summary>Starts over around the camera.</summary>
+    internal static void Rush() { _fill = 0; _level = -1; _passes = 1; _rushed = Time.unscaledTime; }
+
+    /// <summary>How many frames the picture may average over. While the light builds up, old frames would hold it back.</summary>
+    internal static float Keep(float frames) => Rushing ? Mathf.Min(frames, 4 + _passes) : frames;
     internal static long Memory;
     /// <summary>What lights the sky right now: the sun by day, the moon by night. The game switches one off when the other comes on.</summary>
     internal static Light Sun;
@@ -303,8 +318,8 @@ internal static class Scene
     {
         long t0 = Stopwatch.GetTimestamp();
         Cmd.Clear();
-        // Until the boxes are filled for the first time there is nothing to show, so that goes fast.
-        if (!Ready) budget = Mathf.Max(budget, 150);
+        // Until the boxes are filled around the camera there is nothing to show, so that goes fast.
+        if (_fill < Levels) budget = Mathf.Max(budget, 150);
         // Asking for bounds is slow, so the movers take turns. All of them have been asked after 60 frames.
         for (int i = Mathf.Min(Movers.Count / 60 + 1, Movers.Count); i > 0; i--)
         {
@@ -315,18 +330,18 @@ internal static class Scene
             m.Fast = !m.Skin && (b.min - m.Min).sqrMagnitude > 0.25f;
             m.Min = b.min; m.Max = b.max;
         }
-        for (int i = Mathf.Min(4, Switched.Count); i > 0; i--) Repaint(Switched[_lookSwitched++ % Switched.Count]);
+        for (int i = Mathf.Min(Rushing ? 60 : 4, Switched.Count); i > 0; i--) Repaint(Switched[_lookSwitched++ % Switched.Count]);
         for (int i = Mathf.Min(3, Pieces.Count); i > 0; i--) Repaint(Pieces[_look++ % Pieces.Count]);
         if (_level < 0)
         {
             // The near box is redrawn most often, a far one when it lags behind the camera or its turn comes.
             _round++;
-            _level = !Ready ? (_round - 1) % Levels : _round % 8 == 7 ? 2 : _round % 4 == 1 ? 1 : 0;
+            _level = _fill < Levels ? _fill : _round % 8 == 7 ? 2 : _round % 4 == 1 ? 1 : 0;
             _box = BoxAt(cam, _level);
             // Far boxes hold little that moves, so one that is still in place rests for a while.
-            if (Ready && _level > 0 && _box == Box[_level] && Time.unscaledTime - _redrawn[_level] < (_level == 2 ? 20 : 3)) { _level = 0; _box = BoxAt(cam, 0); }
+            if (_fill == Levels && _level > 0 && _box == Box[_level] && Time.unscaledTime - _redrawn[_level] < (_level == 2 ? 20 : 3)) { _level = 0; _box = BoxAt(cam, 0); }
             // On the lower steps the near box rests between two rounds as well, shorter when the camera has moved on.
-            if (Ready && _level == 0 && Time.unscaledTime - _redrawn[0] < Lab.V("rest") * (_box == Box[0] ? 1 : 0.25f)) { _level = -1; _round--; _lastCam = cam; return; }
+            if (!Rushing && _level == 0 && Time.unscaledTime - _redrawn[0] < Lab.V("rest") * (_box == Box[0] ? 1 : 0.25f)) { _level = -1; _round--; _lastCam = cam; return; }
             _started = Time.unscaledTime;
             Todo.Clear();
             float least = Size[_level] * 0.6f;
@@ -391,7 +406,8 @@ internal static class Scene
             _redrawn[_level] = Time.unscaledTime;
             _took[_level] = Time.unscaledTime - _started;
             _level = -1;
-            if (!Ready && _round >= Levels) { Ready = true; Core.Log.Msg($"scene: all boxes filled, {string.Join("/", _drawn)} pieces"); }
+            if (_fill < Levels && ++_fill == Levels) _filled = Time.unscaledTime;
+            if (!Ready && _fill == Levels) { Ready = true; Core.Log.Msg($"scene: all boxes filled, {string.Join("/", _drawn)} pieces"); }
         }
         _worst = Mathf.Max(_worst, (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency));
     }
@@ -483,11 +499,25 @@ internal static class Scene
         cmd.SetComputeFloatParam(cs, "_LampGain", Lab.V("lamp"));
         cmd.SetComputeFloatParam(cs, "_GlowGain", Lab.V("glow"));
         cmd.SetComputeFloatParam(cs, "_BounceGain", Lab.V("bounce"));
-        cmd.SetComputeFloatParam(cs, "_Blend", Lab.V("blend"));
         cmd.SetComputeFloatParam(cs, "_SkyGain", Lab.V("sky"));
         cmd.SetComputeFloatParam(cs, "_RayLength", Lab.V("raylength"));
         cmd.SetComputeIntParam(cs, "_Frame", Time.frameCount);
         int slices = Mathf.Max(1, (int)Lab.V("slices"));
+        float blend = Lab.V("blend");
+        if (Rushing)
+        {
+            slices = Mathf.Min(slices, 4);
+            // Later passes count more than early ones, which still miss the light that comes over several surfaces.
+            blend = Mathf.Max(blend, _fill < Levels ? 0.5f : 2 / (_passes + 2));
+            if (_fill == Levels)
+            {
+                _passes += 1f / slices;
+#if DEBUG
+                if (!Rushing) Core.Log.Msg($"light: settled {Time.unscaledTime - _rushed:0.00} s after the jump, boxes filled after {_filled - _rushed:0.00} s");
+#endif
+            }
+        }
+        cmd.SetComputeFloatParam(cs, "_Blend", blend);
         cmd.SetComputeIntParam(cs, "_Slices", slices);
         cmd.SetComputeIntParam(cs, "_Slice", Time.frameCount % slices);
         for (int level = 0; level < Levels; level++)

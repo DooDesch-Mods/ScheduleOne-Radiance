@@ -49,13 +49,14 @@ internal static class Menu
     {
         Rows.RemoveAll(r => r.Box == null);
         Locks.RemoveAll(l => l.Group == null);
-        int pages = 0;
+        int pages = 0, had = 0;
         foreach (var quality in Object.FindObjectsOfType<QualityDropdown>(true))
         {
             var row = quality.transform.parent;
             var page = row == null ? null : row.parent;
             if (page == null) { Core.Log.Warning($"menu: a quality option in {scene} stands outside of a page, no Radiance there"); continue; }
-            if (page.Find("Radiance") != null) continue;
+            // On the way back from a world the game reports its menu scene several times.
+            if (page.Find("Radiance") != null) { had++; continue; }
             int at = row.GetSiblingIndex();
             Add(row, page, ++at, "Radiance", "Radiance", false, Overall, () => Options.Overall, v => Options.Overall = v);
             Add(row, page, ++at, "RadianceLight", "Light", true, Steps, () => Options.Light, v => Options.Light = v);
@@ -66,7 +67,7 @@ internal static class Menu
             pages++;
         }
         if (pages > 0) Core.Log.Msg($"menu: Radiance is on {pages} graphics page(s) of scene {scene}");
-        else if (scene is "Menu" or "Main") Core.Log.Error($"menu: no graphics page found in scene {scene}, Radiance can only be set in MelonPreferences there");
+        else if (had == 0 && scene is ("Menu" or "Main")) Core.Log.Error($"menu: no graphics page found in scene {scene}, Radiance can only be set in MelonPreferences there");
         Show();
     }
 
