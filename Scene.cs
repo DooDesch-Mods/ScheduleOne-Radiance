@@ -505,7 +505,7 @@ internal static class Scene
         cmd.SetComputeTextureParam(cs, 0, "_LabLight", new RenderTargetIdentifier(Stored));
         Lamps.Bind(cmd, cs);
         Picture.BindSparks(cmd, cs, 0);
-        cmd.SetComputeFloatParam(cs, "_LampGain", Lab.V("lamp"));
+        cmd.SetComputeFloatParam(cs, "_LampGain", Mathf.Lerp(Lab.V("lamp"), Lab.V("lampin") < 0 ? Lab.V("lamp") : Lab.V("lampin"), Style.Inside));
         cmd.SetComputeFloatParam(cs, "_GlowGain", Lab.V("glow"));
         cmd.SetComputeFloatParam(cs, "_GlowCap", Lab.V("glowcap"));
         cmd.SetComputeFloatParam(cs, "_VoxelCap", Lab.V("voxcap"));

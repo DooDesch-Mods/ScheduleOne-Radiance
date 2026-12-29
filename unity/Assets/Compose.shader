@@ -18,7 +18,7 @@ Shader "Hidden/Radiance/Compose"
     Texture2D _LabNow; // the picture with the light of sun and lamps only
     Texture2D _OceanSceneDepth;
     Texture3D<uint> _LabFull;
-    float _LabFill, _LabContact, _LabHasHot, _LabGiCap;
+    float _LabFill, _LabContact, _LabHasHot, _LabGiCap, _LabGiKnee, _LabInside;
     Texture2D _LabHot, _LabHotGuide;
     float4 _LabHotSize;
     Texture2D<float> _LabRainMap;
@@ -126,6 +126,14 @@ Shader "Hidden/Radiance/Compose"
                     float flat = Lum(AmbientSH(dry)), traced = Lum(gi) * _LabGiGain;
                     float3 hue = (gi * _LabGiGain + flat * 0.25) / max(traced + flat * 0.25, 1e-5);
                     gi += hue * flat * _LabFill / (1 + traced / max(flat * 2, 1e-5)) / max(_LabGiGain, 0.01);
+                    // In a small bright room the light is thrown back again and again until the walls are white. Indoors it bends
+                    // off above the knee. Streets and nights outside stay as they are, and so does the flashlight, added after.
+                    float bright = Lum(gi) * _LabGiGain;
+                    if (_LabGiKnee > 0 && bright > _LabGiKnee)
+                    {
+                        float kept = _LabGiKnee * (2 - exp(1 - bright / _LabGiKnee));
+                        gi *= lerp(1, kept / bright, _LabInside);
+                    }
                     if (_LabHasHot > 0) gi += Upscale(_LabHot, _LabHotGuide, _LabHotSize, pos.xy, dry, s.eye).rgb * _LabHasHot;
                     if (_LabGiCap > 0) gi *= min(1, _LabGiCap / max(Lum(gi) * _LabGiGain, 1e-4));
                     light += s.diffuse * gi * s.occlusion * _LabGiGain;
