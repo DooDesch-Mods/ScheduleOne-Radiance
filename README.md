@@ -15,7 +15,7 @@
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
-[![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_l3FMtcXje-VJ9vhBRd9l_mvy/badge.svg)](https://mlvscan.com/attestations/att_l3FMtcXje-VJ9vhBRd9l_mvy)
+[![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_PK8LhMuSq5L02uSB_DE7-Tve/badge.svg)](https://mlvscan.com/attestations/att_PK8LhMuSq5L02uSB_DE7-Tve)
 
 ![Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/header.jpg)
 
