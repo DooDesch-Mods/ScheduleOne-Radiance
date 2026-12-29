@@ -13,6 +13,8 @@
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
+[![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_AL9UmDWn-ojJf6WWQEfaQSpU/badge.svg)](https://mlvscan.com/attestations/att_AL9UmDWn-ojJf6WWQEfaQSpU)
+
 ![Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/header.jpg)
 
 ## Features
