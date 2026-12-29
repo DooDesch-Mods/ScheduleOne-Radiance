@@ -12,7 +12,7 @@ float4 _LampColor[LIGHTS];  // w = 1 for a spot
 float4 _LampDir[LIGHTS];    // w = cosine of the outer cone
 float4 _LampCone[LIGHTS];   // x = cosine of the inner cone, y = 1 when the game gives it shadows, z = its light layers
 int _Lamps;
-float _LampGain, _GlowGain, _BounceGain, _Blend, _SkyGain;
+float _LampGain, _GlowGain, _BounceGain, _Blend, _SkyGain, _GlowCap, _VoxelCap, _AlbedoMax;
 float _RayLength;
 int _Slice, _Slices;
 
@@ -47,6 +47,7 @@ void Relight(uint3 id : SV_DispatchThreadID)
         if (s == 0) continue;
         float3 albedo, glow;
         UnpackSurface(s, albedo, glow);
+        albedo = min(albedo, _AlbedoMax);
         float3 n = AxisOf[f];
         float3 o = middle + n * size * 0.75, light = 0;
         o += (float3(Rnd(seed), Rnd(seed), Rnd(seed)) - 0.5) * (1 - abs(n)) * size * 0.8;
@@ -76,9 +77,11 @@ void Relight(uint3 id : SV_DispatchThreadID)
         light += (h.hit ? HitLight(h, d) * _BounceGain : h.lost ? 0 : AmbientSH(d) * _SkyGain);
         // What moving lamps throw back goes on from here to the second bounce. The first one never comes from the voxels.
         if (_LabSparks > 0) light += FromSparks(o, n, size, seed);
-        float3 now = albedo * light + glow * _GlowGain;
+        float3 given = glow * _GlowGain;
+        if (_GlowCap > 0) given = min(given, _GlowCap);
+        float3 now = albedo * light + given;
         float3 old = UnpackLight(_LabLight[at]);
-        _LabLight[at] = PackLight(min(all(old == 0) ? now : lerp(old, now, _Blend), 60));
+        _LabLight[at] = PackLight(min(all(old == 0) ? now : lerp(old, now, _Blend), _VoxelCap));
     }
 }
 

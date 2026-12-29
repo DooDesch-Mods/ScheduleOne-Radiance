@@ -10,12 +10,12 @@
 
 > Lumen-style lighting for Schedule I: light picks up colour, floors shine, and lamps glow in the water.
 
-![Version](https://img.shields.io/badge/version-1.0.1-blue)
+![Version](https://img.shields.io/badge/version-1.0.2-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
-[![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_uNeY0f414zSKsmpMUAiUms4b/badge.svg)](https://mlvscan.com/attestations/att_uNeY0f414zSKsmpMUAiUms4b)
+[![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_l3FMtcXje-VJ9vhBRd9l_mvy/badge.svg)](https://mlvscan.com/attestations/att_l3FMtcXje-VJ9vhBRd9l_mvy)
 
 ![Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/header.jpg)
 

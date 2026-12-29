@@ -414,6 +414,15 @@ internal static class Scene
 
     private static void Bind(ComputeShader cs, int kernel, string name, RenderTexture rt) => Cmd.SetComputeTextureParam(cs, kernel, name, new RenderTargetIdentifier(rt));
 
+#if DEBUG
+    /// <summary>The glowing surfaces within reach, the brightest first.</summary>
+    internal static IEnumerable<string> Glowing(Vector3 at, float range) =>
+        Pieces.Where(p => p.R != null && Vector3.Distance(p.R.bounds.ClosestPoint(at), at) < range)
+            .SelectMany(p => p.Paints.Where(m => m != null && m.Glow.maxColorComponent > 0).Select(m => (p.R, m.Glow, Map: m.GlowMap)))
+            .OrderByDescending(g => g.Glow.maxColorComponent).Take(40)
+            .Select(g => FormattableString.Invariant($"glow {g.R.transform.parent?.name}/{g.R.name} at {g.R.bounds.center} size {g.R.bounds.size} colour {g.Glow} map {g.Map?.name} shown {g.R.enabled}"));
+#endif
+
     private static readonly Dictionary<string, int> Ids = new();
     internal static int Id(string name) => Ids.TryGetValue(name, out int id) ? id : Ids[name] = Shader.PropertyToID(name);
 
@@ -496,8 +505,11 @@ internal static class Scene
         cmd.SetComputeTextureParam(cs, 0, "_LabLight", new RenderTargetIdentifier(Stored));
         Lamps.Bind(cmd, cs);
         Picture.BindSparks(cmd, cs, 0);
-        cmd.SetComputeFloatParam(cs, "_LampGain", Lab.V("lamp"));
+        cmd.SetComputeFloatParam(cs, "_LampGain", Mathf.Lerp(Lab.V("lamp"), Lab.V("lampin") < 0 ? Lab.V("lamp") : Lab.V("lampin"), Style.Inside));
         cmd.SetComputeFloatParam(cs, "_GlowGain", Lab.V("glow"));
+        cmd.SetComputeFloatParam(cs, "_GlowCap", Lab.V("glowcap"));
+        cmd.SetComputeFloatParam(cs, "_VoxelCap", Lab.V("voxcap"));
+        cmd.SetComputeFloatParam(cs, "_AlbedoMax", Lab.V("albedomax"));
         cmd.SetComputeFloatParam(cs, "_BounceGain", Lab.V("bounce"));
         cmd.SetComputeFloatParam(cs, "_SkyGain", Lab.V("sky"));
         cmd.SetComputeFloatParam(cs, "_RayLength", Lab.V("raylength"));
