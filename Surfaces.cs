@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Radiance;
 
 /// <summary>What a surface is made of, as far as its name tells.</summary>
-internal enum Kind { Unknown, Skip, Glass, BareMetal, Metal, DarkMetal, PaintedMetal, Floor, Tile, Wood, Plastic, Rubber, Cloth, Paper, Rough }
+internal enum Kind { Unknown, Skip, Glass, BareMetal, Metal, DarkMetal, PaintedMetal, Floor, Tile, Stone, Wood, Plastic, Rubber, Cloth, Paper, Rough }
 
 /// <summary>
 /// Sorts the materials of the game by what they are made of. The game names them well ("concrete_grey3", "carpet blue mat"),
@@ -34,6 +34,8 @@ internal static class Surfaces
         Kind.Wood => (Marked, 0.12f, true),
         Kind.Floor => (Marked, 0.08f, true),
         Kind.Plastic => (0.62f, 0.06f, true),
+        // Clay tiles and natural stone: at most the shine the game gave them. With more, their joints glitter and the floor looks wet.
+        Kind.Stone => (0.5f, -1, false),
         Kind.Rubber => (0.3f, -1, false),
         Kind.Paper => (0.15f, -1, false),
         Kind.Cloth => (0.05f, -1, false),
@@ -58,7 +60,8 @@ internal static class Surfaces
         (Kind.Plastic, Words("plastic kunststoff vinyl")),
         (Kind.BareMetal, Words("chrome silver gold goldbar steel stainless copper coppermat brass dullgold screw screws bolt bolts mirror")),
         (Kind.Metal, Words("metal metall alum aluminum aluminium iron diamondplate sheetmetal rim scaffold")),
-        (Kind.Tile, Words("tile tiles marble checker checkered linoleum granite terrazzo terracotta")),
+        (Kind.Stone, Words("terracotta granite clay cobble cobblestone paving pavers")),
+        (Kind.Tile, Words("tile tiles marble checker checkered linoleum terrazzo")),
         (Kind.Wood, Words("parquet plank planks woodplanks laminate wood wooden brownwood blackwood whitewood")),
         (Kind.Floor, Words("concrete floor")),
         (Kind.Glass, Words("glass window windows")),
