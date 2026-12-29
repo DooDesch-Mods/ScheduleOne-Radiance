@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/ScheduleOne-Workspace
-          ref: 97bd5099bd28e7324e7f083aca782ee942c28d55
+          ref: ef5a23d6889e96a517dc9676130ea8fa7df0437d
           path: Workspace
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -47,6 +47,7 @@ jobs:
             /compat/GameCompat.cs
             /l10n/L10n.cs
             /loader/LoaderCheck.cs
+            /lib/snitch-api/Snitch.cs
             /lib-0.4.9f5/il2cpp/game.version
             /lib-0.4.9f5/il2cpp/game/*.dll
             /lib-0.4.9f5/il2cpp/melonloader/0Harmony.dll
