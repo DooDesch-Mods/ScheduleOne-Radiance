@@ -2,14 +2,14 @@
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/radiance](https://support.doodesch.de/radiance).
 
-> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases/latest).
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3589) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases/latest).
 
 > Lumen-style lighting for Schedule I: light picks up colour, floors shine, and lamps glow in the water.
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
-[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/radiance.svg)](https://polyfill.doomods.com/mod/radiance)
+[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
 
 ![Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/header.jpg)
 
