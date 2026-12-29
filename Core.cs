@@ -17,12 +17,14 @@ public sealed class Core : MelonMod
     private static Il2CppAssetBundle _bundle;
     internal static readonly Dictionary<string, Shader> Shaders = new();
     internal static readonly Dictionary<string, ComputeShader> Computes = new();
+    internal static readonly List<string> Unsupported = new();
 
     public override void OnInitializeMelon()
     {
         Log = LoggerInstance;
         _runs = Support.Allows(Application.version, out string why);
         if (why != null) Log.Warning(why);
+        Report.Offer(_runs, why);
         if (_runs) Start();
     }
 
@@ -74,7 +76,9 @@ public sealed class Core : MelonMod
         {
             s.hideFlags |= HideFlags.DontUnloadUnusedAsset;
             Shaders[s.name] = s;
-            if (!s.isSupported) Log.Warning("shader " + s.name + " is not supported on this card");
+            if (s.isSupported) continue;
+            Unsupported.Add(s.name);
+            Log.Warning("shader " + s.name + " is not supported on this card");
         }
         foreach (var c in _bundle.LoadAllAssets<ComputeShader>()) { c.hideFlags |= HideFlags.DontUnloadUnusedAsset; Computes[c.name] = c; }
         Log.Msg($"bundle: {string.Join(", ", Shaders.Keys)}, compute {string.Join(", ", Computes.Keys)}");

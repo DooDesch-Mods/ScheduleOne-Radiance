@@ -54,6 +54,11 @@ internal static partial class Lab
     }
 
     private static bool _world, _inWorld;
+    internal static bool InWorld => _inWorld;
+
+    /// <summary>Whether the effect draws at this moment, and if not, why.</summary>
+    internal static string State() => !_inWorld ? "no, not in a world" : !Options.Any ? "no, everything is switched off"
+        : !On ? "NO, it could not start, see the MelonLoader log" : Elsewhere() ? "no, it stays off in the Backrooms" : "yes";
 
     /// <summary>Takes over what the player has chosen. In the menu there is nothing to do yet, the world asks again when it is loaded.</summary>
     internal static void Follow()

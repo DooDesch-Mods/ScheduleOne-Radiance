@@ -47,6 +47,7 @@ jobs:
             /compat/GameCompat.cs
             /l10n/L10n.cs
             /loader/LoaderCheck.cs
+            /lib/snitch-api/Snitch.cs
             /lib-0.4.9f5/il2cpp/game.version
             /lib-0.4.9f5/il2cpp/game/*.dll
             /lib-0.4.9f5/il2cpp/melonloader/0Harmony.dll

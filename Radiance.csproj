@@ -74,6 +74,11 @@
     <EmbeddedResource Include="Assets/radiance" LogicalName="Radiance.bundle" Condition="Exists('Assets/radiance')" />
   </ItemGroup>
 
+  <!-- What Radiance tells Snitch, so a player's report holds it. Does nothing when Snitch is not installed. -->
+  <ItemGroup>
+    <Compile Include="$(Shared)/lib/snitch-api/Snitch.cs" Link="Snitch.Api.cs" />
+  </ItemGroup>
+
   <Import Project="$(Shared)/build/L10n.props" />
 
   <Target Name="PostBuild" AfterTargets="Build" Condition="Exists('$(ModsDirectory)')">
