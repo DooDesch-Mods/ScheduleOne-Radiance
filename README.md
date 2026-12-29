@@ -65,7 +65,7 @@ How much longer a frame takes than without Radiance, on my PC (RX 7900 XTX, 1080
 | High | 10 % | 3 to 20 % |
 | Ultra | 17 % | 14 to 28 % |
 
-A weaker card can lose more.
+In four other places Low cost 8 to 12 %, about 1 to 2 ms per frame. A weaker card can lose more.
 
 ## Requirements
 
@@ -90,7 +90,7 @@ Put `Radiance.dll` into the game's `Mods` folder. To remove Radiance, delete tha
 
 - It only changes your own picture, so other players in co-op should not need it. I have not tested it in co-op.
 - It saves nothing in your savegame.
-- After a long jump across the map, indoor light can take up to about ten seconds to settle.
+- After a long jump across the map, light needs up to about two seconds to settle.
 - Moving cars show up late or blurry in reflections. Parked ones are fine.
 - It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
 - English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
