@@ -332,6 +332,7 @@ internal static class Picture
         cmd.SetGlobalFloat("_LabHasHot", _hotNow ? Lab.V("hot") : 0);
         cmd.SetGlobalVector("_LabHotSize", Hot.Raw != null ? Hot.Size : Vector4.one);
         if (_rain == null) cmd.SetGlobalTexture("_LabRainMap", new RenderTargetIdentifier(Sky.Blank));
+        cmd.SetGlobalFloat("_LabGiCap", Lab.V("gicap"));
         cmd.SetGlobalFloat("_LabFill", Mathf.Lerp(Lab.V("fill"), Lab.V("fillin"), Style.Inside));
         cmd.SetGlobalFloat("_LabContact", Lab.V("contact"));
         cmd.SetGlobalFloat("_LabEven", _meter != null && Lab.V("voxels") > 0 ? Lab.V("even") : 0);

@@ -64,7 +64,7 @@ internal static class Lamps
     {
         power = a.L.intensity;
         if (a.L.isActiveAndEnabled) return power > 0.001f;
-        if (a.Opt == null || !a.Opt.IsCulled || !a.Opt.Enabled || a.Opt.DisabledForOptimization || !a.L.gameObject.activeInHierarchy) return false;
+        if (Lab.V("culled") <= 0 || a.Opt == null || !a.Opt.IsCulled || !a.Opt.Enabled || a.Opt.DisabledForOptimization || !a.L.gameObject.activeInHierarchy) return false;
         power = a.Opt.Intensity;
         return power > 0.001f;
     }

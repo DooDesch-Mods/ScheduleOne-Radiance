@@ -57,10 +57,13 @@ internal static partial class Lab
             case "collect": Scene.Collect(); break;
             case "state": Say($"pictures {F(Picture.Memory())} MB, scene {Scene.Memory} MB | " + Carrier.Describe() + " | " + Picture.Describe() + " | " + Style.Describe() + " | " + Scene.Describe()); break;
             case "lamps":
-                foreach (var t in Object.FindObjectsOfType<Light>())
+                foreach (var t in Object.FindObjectsOfType<Light>(true))
                     if (Vector3.Distance(t.transform.position, Camera.main.transform.position) < 25)
-                        Say($"{t.name} {t.type} at {t.transform.position} forward {t.transform.forward} range {F(t.range)} intensity {F(t.intensity)} x{F(t.bounceIntensity)} {t.color} shadows {t.shadows} spot {F(t.spotAngle)} layers {t.renderingLayerMask:X} mode {t.renderMode}");
+                        Say($"{t.name} {t.type} at {t.transform.position} forward {t.transform.forward} range {F(t.range)} intensity {F(t.intensity)} x{F(t.bounceIntensity)} {t.color} shadows {t.shadows} spot {F(t.spotAngle)} layers {t.renderingLayerMask:X} mode {t.renderMode} enabled {t.enabled} active {t.gameObject.activeInHierarchy} culled {t.GetComponent<Il2CppScheduleOne.DevUtilities.OptimizedLight>()?.IsCulled}");
                 break;
+#if DEBUG
+            case "glows": foreach (string line in Scene.Glowing(Camera.main.transform.position, 30)) Say(line); Say("glows listed"); break;
+#endif
             case "sparks": Say("sparks: " + Picture.Sparks()); break;
             case "ui": Ui(); break;
             case "cost": Say(Cost.Report()); break;

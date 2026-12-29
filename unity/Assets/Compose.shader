@@ -18,7 +18,7 @@ Shader "Hidden/Radiance/Compose"
     Texture2D _LabNow; // the picture with the light of sun and lamps only
     Texture2D _OceanSceneDepth;
     Texture3D<uint> _LabFull;
-    float _LabFill, _LabContact, _LabHasHot;
+    float _LabFill, _LabContact, _LabHasHot, _LabGiCap;
     Texture2D _LabHot, _LabHotGuide;
     float4 _LabHotSize;
     Texture2D<float> _LabRainMap;
@@ -127,6 +127,7 @@ Shader "Hidden/Radiance/Compose"
                     float3 hue = (gi * _LabGiGain + flat * 0.25) / max(traced + flat * 0.25, 1e-5);
                     gi += hue * flat * _LabFill / (1 + traced / max(flat * 2, 1e-5)) / max(_LabGiGain, 0.01);
                     if (_LabHasHot > 0) gi += Upscale(_LabHot, _LabHotGuide, _LabHotSize, pos.xy, dry, s.eye).rgb * _LabHasHot;
+                    if (_LabGiCap > 0) gi *= min(1, _LabGiCap / max(Lum(gi) * _LabGiGain, 1e-4));
                     light += s.diffuse * gi * s.occlusion * _LabGiGain;
                 }
                 if (_LabHasMirror > 0.5)

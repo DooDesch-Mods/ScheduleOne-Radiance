@@ -24,6 +24,10 @@ internal static partial class Lab
         ["sparks"] = 64, ["slack"] = 0, ["torch"] = 1, ["torchin"] = 1, ["lampturn"] = 12, ["torchday"] = 1, ["rest"] = 0, ["fillin"] = 0.15f, ["giin"] = 1, ["hot"] = 1, ["hotkeep"] = 5, ["hue"] = 0.6f, ["lamp"] = 1, ["glow"] = 1, ["bounce"] = 1, ["sky"] = 1, ["blend"] = 0.15f, ["slices"] = 4, ["draws"] = 25,
         // mirrors
         ["mirrordiv"] = 2, ["mirrorkeep"] = 20, ["mirrorsmooth"] = 2, ["minsmooth"] = 0.45f, ["mirrorgain"] = 1, ["carmirror"] = 1, ["waterfar"] = 20, ["ownsky"] = 1, ["streak"] = 1, ["wet"] = 1, ["rainnow"] = -1, ["skymirror"] = 1, ["panegain"] = 1, ["panereach"] = 60, ["rough"] = 0.5f, ["coat"] = 0.6f, ["fog"] = 1,
+        // upper bounds against glare, 0 is none: indirect light per pixel and what a glowing surface gives. voxcap bounds what a voxel holds
+        ["gicap"] = 0, ["voxcap"] = 60, ["glowcap"] = 0,
+        // 1 keeps the light of lamps the game has switched off because the camera cannot see them
+        ["culled"] = 1,
         // looking at it
         ["show"] = 0, ["look"] = 0, ["proof"] = 0, ["load"] = 1,
     };
