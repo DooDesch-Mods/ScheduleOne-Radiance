@@ -7,8 +7,7 @@ All notable changes to Radiance are documented here. This project adheres to
 
 ### Changed
 
-- I went over the game's materials: metal, tiles and wooden floors shine more, while brick, cloth and cardboard stay matt.
-- Worn patches on the asphalt catch a bit of light, so roads look used.
+- Small touch-up: glass, metal, tiles and wood have a slightly more fitting shine.
 
 ### Fixed
 

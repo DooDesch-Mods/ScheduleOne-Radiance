@@ -22,7 +22,7 @@
 ## Features
 
 - **Light with colour:** Light bounces off walls and floors and takes their colour with it. Point your flashlight at something red at night and the ground next to it turns red too.
-- **Reflections:** Metal, tiles, polished wood, windows and water mirror what is around them. Brick, cloth and cardboard stay matt.
+- **Reflections:** Polished floors, windows and water mirror what is around them. Glass, metal, tiles and wood have a fitting shine.
 - **Wet streets:** When it rains, the pavement shines under the street lamps.
 - **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden.
 - **Nights:** They stay dark, only a touch brighter than before, and street lamps show up in the water.
