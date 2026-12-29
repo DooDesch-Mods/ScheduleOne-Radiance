@@ -29,7 +29,7 @@ internal static partial class Lab
         // the most a surface in the voxels throws back, 1 is all
         ["albedomax"] = 1,
         // indoors the traced light of a pixel bends off above this and never passes twice of it, 0 is no bound
-        ["giknee"] = 0.5f,
+        ["giknee"] = 0.25f,
         // lamp strength in the voxels while the camera is indoors, below 0 the same as outside
         ["lampin"] = -1,
         // 1 keeps the light of lamps the game has switched off because the camera cannot see them
