@@ -2,7 +2,7 @@
   "name": "Radiance",
   "version_number": "1.0.0",
   "website_url": "https://github.com/DooDesch-Mods/ScheduleOne-Radiance",
-  "description": "New lighting for Schedule I: light takes on the colour of what it hits, and floors, glass and water show real reflections.",
+  "description": "Beta: new lighting for Schedule I. Light takes on the colour of what it hits, and floors, glass and water show real reflections.",
   "dependencies": [
     "LavaGang-MelonLoader-0.7.5"
   ],

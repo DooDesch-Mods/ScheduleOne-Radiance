@@ -1,10 +1,12 @@
-# Radiance - New Lighting and Reflections
+# Radiance (Beta) - New Lighting and Reflections
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/radiance](https://support.doodesch.de/radiance).
 
-**Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3589) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/Radiance/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases)
-
 > 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3589) or [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases/latest).
+
+**This is a beta.** I tested it on one PC (RX 7900 XTX, DirectX 11, single player). Other graphics cards, co-op, controllers and DirectX 12 are untested. If something breaks or looks wrong, report it at [support.doodesch.de/radiance](https://support.doodesch.de/radiance) or as a [GitHub issue](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/issues), and please include your graphics card and your MelonLoader log (`MelonLoader/Latest.log` in the game folder).
+
+**Download:** [Nexus Mods](https://www.nexusmods.com/schedule1/mods/3589) · [Thunderstore](https://thunderstore.io/c/schedule-i/p/DooDesch/Radiance/) · [GitHub Releases](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases)
 
 > Lumen-style lighting for Schedule I: light picks up colour, floors shine, and lamps glow in the water.
 
@@ -90,7 +92,6 @@ Put `Radiance.dll` into the game's `Mods` folder. To remove Radiance, delete tha
 - It saves nothing in your savegame.
 - Moving cars show up late or blurry in reflections. Parked ones are fine.
 - It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
-- I only tested on an AMD RX 7900 XTX with DirectX 11. DirectX 12 and other cards are untested. If something looks wrong, tell me which card you have.
 - English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
 
 ## For developers
