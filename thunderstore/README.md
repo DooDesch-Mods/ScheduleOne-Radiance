@@ -11,7 +11,7 @@
 ![Version](https://img.shields.io/badge/version-1.1.1-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
-[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
+[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/radiance.svg)](https://polyfill.doomods.com/mod/radiance)
 
 [![MLVScan Radiance.dll](https://mlvscan.com/attestations/att_PK8LhMuSq5L02uSB_DE7-Tve/badge.svg)](https://mlvscan.com/attestations/att_PK8LhMuSq5L02uSB_DE7-Tve)
 
