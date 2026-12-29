@@ -26,6 +26,8 @@ internal static partial class Lab
         ["mirrordiv"] = 2, ["mirrorkeep"] = 20, ["mirrorsmooth"] = 2, ["minsmooth"] = 0.45f, ["mirrorgain"] = 1, ["carmirror"] = 1, ["waterfar"] = 20, ["ownsky"] = 1, ["streak"] = 1, ["wet"] = 1, ["rainnow"] = -1, ["skymirror"] = 1, ["panegain"] = 1, ["panereach"] = 60, ["rough"] = 0.5f, ["coat"] = 0.6f, ["fog"] = 1,
         // upper bounds against glare, 0 is none: indirect light per pixel and what a glowing surface gives. voxcap bounds what a voxel holds
         ["gicap"] = 0, ["voxcap"] = 60, ["glowcap"] = 0,
+        // the most a surface in the voxels throws back, 1 is all
+        ["albedomax"] = 1,
         // 1 keeps the light of lamps the game has switched off because the camera cannot see them
         ["culled"] = 1,
         // looking at it

@@ -509,6 +509,7 @@ internal static class Scene
         cmd.SetComputeFloatParam(cs, "_GlowGain", Lab.V("glow"));
         cmd.SetComputeFloatParam(cs, "_GlowCap", Lab.V("glowcap"));
         cmd.SetComputeFloatParam(cs, "_VoxelCap", Lab.V("voxcap"));
+        cmd.SetComputeFloatParam(cs, "_AlbedoMax", Lab.V("albedomax"));
         cmd.SetComputeFloatParam(cs, "_BounceGain", Lab.V("bounce"));
         cmd.SetComputeFloatParam(cs, "_SkyGain", Lab.V("sky"));
         cmd.SetComputeFloatParam(cs, "_RayLength", Lab.V("raylength"));

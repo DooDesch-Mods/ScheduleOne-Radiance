@@ -56,6 +56,20 @@ internal static partial class Lab
             case "hdr": Picture.SaveNext = a[1]; Say("hdr: the next frame goes to " + a[1]); break;
             case "collect": Scene.Collect(); break;
             case "state": Say($"pictures {F(Picture.Memory())} MB, scene {Scene.Memory} MB | " + Carrier.Describe() + " | " + Picture.Describe() + " | " + Style.Describe() + " | " + Scene.Describe()); break;
+            case "rush": Scene.Rush(); Picture.Forget(); Say("light starts over"); break;
+            case "lights":
+                // lights on | off: every light switch near the camera
+                bool shine = a.Length < 2 || a[1] != "off";
+                int found = 0;
+                foreach (var s in Object.FindObjectsOfType<Il2CppScheduleOne.Misc.ModularSwitch>())
+                {
+                    if (Vector3.Distance(s.transform.position, Camera.main.transform.position) > 12) continue;
+                    if (shine) s.SwitchOn(); else s.SwitchOff();
+                    found++;
+                    Say($"switch {s.transform.parent?.name}/{s.name} at {s.transform.position} on {s.isOn}");
+                }
+                Say($"lights {(shine ? "on" : "off")}: {found} switches");
+                break;
             case "lamps":
                 foreach (var t in Object.FindObjectsOfType<Light>(true))
                     if (Vector3.Distance(t.transform.position, Camera.main.transform.position) < 25)
