@@ -3,6 +3,12 @@
 All notable changes to Radiance are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-29
+
+### Fixed
+
+- Bright indoor rooms, such as the back room of the laundromat, no longer glare white.
+
 ## [1.0.1] - 2026-12-29
 
 ### Changed
