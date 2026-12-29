@@ -3,6 +3,13 @@
 All notable changes to Radiance are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-29
+
+### Fixed
+
+- The effect no longer stays off on PCs where Windows refused a memory snapshot of the game (log:
+  `hook attempt failed`, error 1450).
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
