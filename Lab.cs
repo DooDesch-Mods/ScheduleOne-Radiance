@@ -19,7 +19,7 @@ internal static partial class Lab
         ["gidiv"] = 2, ["rays"] = 2, ["screensteps"] = 10, ["screenreach"] = 1.5f, ["keep"] = 24, ["smooth"] = 4, ["raylength"] = 90,
         ["gigain"] = 1, ["even"] = 1, ["evenmax"] = 2, ["bleed"] = 1, ["contact"] = 0.7f, ["fill"] = 0.15f, ["ao"] = 0,
         // the look, set together by Style
-        ["grade"] = 0, ["exposure"] = 1, ["bloom"] = 0, ["auto"] = 0, ["automin"] = 0.3f, ["automax"] = 6, ["vivid"] = 1, ["sun"] = 1, ["warm"] = 0, ["noon"] = 1, ["polish"] = 0, ["lampshadow"] = 0,
+        ["grade"] = 0, ["exposure"] = 1, ["bloom"] = 0, ["auto"] = 0, ["automin"] = 0.3f, ["automax"] = 6, ["vivid"] = 1, ["sun"] = 1, ["warm"] = 0, ["noon"] = 1, ["polish"] = 0, ["surfaces"] = 1, ["lampshadow"] = 0,
         // the scene's own light
         ["sparks"] = 64, ["slack"] = 0, ["torch"] = 1, ["torchin"] = 1, ["lampturn"] = 12, ["torchday"] = 1, ["rest"] = 0, ["fillin"] = 0.15f, ["giin"] = 1, ["hot"] = 1, ["hotkeep"] = 5, ["hue"] = 0.6f, ["lamp"] = 1, ["glow"] = 1, ["bounce"] = 1, ["sky"] = 1, ["blend"] = 0.15f, ["slices"] = 4, ["draws"] = 25,
         // mirrors
