@@ -28,6 +28,7 @@ internal static class Report
         Line(text, "Version", () => DooDesch.ModVersion.Current + (note == null ? "" : ", " + note));
         Line(text, "Settings", Options.Describe);
         Line(text, "Working now", Lab.State);
+        Line(text, "Renderer hook", () => Carrier.HookState);
         Line(text, "Shaders", () => Core.Shaders.Count == 0 ? "not loaded yet" : Core.Unsupported.Count == 0
             ? $"all {Core.Shaders.Count} supported" : "NOT supported on this card: " + string.Join(", ", Core.Unsupported));
         Line(text, "Compute shaders", () => SystemInfo.supportsComputeShaders ? "supported" : "NOT supported on this card");

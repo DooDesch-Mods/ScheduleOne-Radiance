@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -18,8 +19,10 @@ internal static unsafe class Carrier
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void ExecuteFn(IntPtr self, IntPtr context, IntPtr renderingData, IntPtr method);
 
-    private static NativeHook<ExecuteFn> _hook;
+    private static ExecuteFn _original;
     private static ExecuteFn _detour;
+    // Only set where MelonLoader's own NativeHook had to do the work, and kept so it is not collected.
+    private static NativeHook<ExecuteFn> _hook;
     private static Il2CppSystem.Action<ScriptableRenderContext, Camera> _begin;
     private static readonly List<Slot> Slots = new();
     private static bool _failed;
@@ -44,40 +47,86 @@ internal static unsafe class Carrier
         Slots.Add(new Slot { Name = name, Pass = pass, Address = pass.Pointer, Record = record, Cmd = new CommandBuffer { name = "Radiance " + name } });
     }
 
+    // Seconds to wait before each further try.
+    private static readonly float[] Waits = { 3, 10, 30, 60 };
     private static float _nextTry;
     private static int _tries;
     internal static bool Installed => _begin != null;
 
-    /// <summary>
-    /// MelonLoader takes a snapshot of the process before every native hook, and Windows refuses that when it is short of
-    /// resources. That passes, so the hook is tried again for a while.
-    /// </summary>
+    /// <summary>How the hook went, for a report.</summary>
+    internal static string HookState { get; private set; } = "not tried yet";
+
     internal static void TryInstall()
     {
-        if (Installed || _tries >= 20 || Time.unscaledTime < _nextTry) return;
-        _nextTry = Time.unscaledTime + 3;
+        if (Installed || _tries > Waits.Length || Time.unscaledTime < _nextTry) return;
         _tries++;
-        try { Install(); }
+        try
+        {
+            Install();
+            HookState = _tries == 1 ? "set" : $"set at try {_tries}";
+            if (_tries > 1) Core.Log.Msg($"carrier: hook {HookState}, the effect is on");
+        }
         catch (Exception e)
         {
-            string text = $"carrier: hook attempt {_tries} failed: {e.GetType().Name}: {e.Message}";
-            if (_tries >= 20) Core.Log.Error(text + " - the effect stays off"); else Core.Log.Warning(text);
+            string cause = $"{e.GetType().Name}: {e.Message}";
+            HookState = $"NOT set after {_tries} of {Waits.Length + 1} tries, {cause}";
+            if (_tries > Waits.Length)
+                Core.Log.Error($"carrier: the hook into the renderer failed {_tries} times, the effect stays off. Restart the game. Last cause: {cause}");
+            else
+            {
+                _nextTry = Time.unscaledTime + Waits[_tries - 1];
+                if (_tries == 1) Core.Log.Warning($"carrier: cannot hook into the game's renderer yet, the effect is off. Trying again for two minutes. Cause: {cause}");
+            }
         }
     }
 
     private static void Install()
     {
-        var field = typeof(CapturePass).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
-            .FirstOrDefault(f => f.Name.StartsWith("NativeMethodInfoPtr_Execute"))
-            ?? throw new MissingFieldException("CapturePass has no Execute");
-        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(CapturePass).TypeHandle);
-        IntPtr code = *(IntPtr*)(IntPtr)field.GetValue(null);
-        _detour = OnExecute;
-        _hook = new NativeHook<ExecuteFn>(code, Marshal.GetFunctionPointerForDelegate(_detour));
-        _hook.Attach();
-        _begin = new Action<ScriptableRenderContext, Camera>(OnBegin);
-        RenderPipelineManager.add_beginCameraRendering(_begin);
-        Core.Log.Msg($"carrier: hook on CapturePass.Execute at 0x{code:X}, {Slots.Count} passes");
+#if DEBUG
+        if (int.TryParse(Environment.GetEnvironmentVariable("RADIANCE_HOOKFAIL"), out int fail) && _tries <= fail)
+            throw new InvalidOperationException("Could not create snapshot to process. Error 1450. (made by RADIANCE_HOOKFAIL)");
+#endif
+        // A try that failed after the hook was set must not set a second one.
+        if (_original == null)
+        {
+            var field = typeof(CapturePass).GetFields(BindingFlags.NonPublic | BindingFlags.Static)
+                .FirstOrDefault(f => f.Name.StartsWith("NativeMethodInfoPtr_Execute"))
+                ?? throw new MissingFieldException("CapturePass has no Execute");
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(CapturePass).TypeHandle);
+            IntPtr code = *(IntPtr*)(IntPtr)field.GetValue(null);
+            _detour = OnExecute;
+            _original = Hook(code, Marshal.GetFunctionPointerForDelegate(_detour));
+            Core.Log.Msg($"carrier: hook on CapturePass.Execute at 0x{code:X}, {Slots.Count} passes");
+        }
+        Il2CppSystem.Action<ScriptableRenderContext, Camera> begin = new Action<ScriptableRenderContext, Camera>(OnBegin);
+        RenderPipelineManager.add_beginCameraRendering(begin);
+        _begin = begin;
+    }
+
+    /// <summary>
+    /// MelonLoader's NativeHook takes a memory snapshot of the whole game before it hooks, to see whether the detour is a plain
+    /// managed method. Windows refuses that on some PCs (error 1450). The detour here comes from a delegate and passes that look
+    /// anyway, so the step behind it is called directly. NativeHook stays for a MelonLoader without that step.
+    /// </summary>
+    private static ExecuteFn Hook(IntPtr code, IntPtr detour)
+    {
+        var step = typeof(NativeHook<ExecuteFn>).Assembly.GetType("MelonLoader.InternalUtils.BootstrapInterop")
+            ?.GetMethod("NativeHookAttachDirect", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(IntPtr), typeof(IntPtr) }, null);
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("RADIANCE_HOOKOLD") == "1") step = null;
+#endif
+        if (step == null)
+        {
+            Core.Log.Warning("carrier: this MelonLoader has no direct hook step, using NativeHook");
+            var hook = new NativeHook<ExecuteFn>(code, detour);
+            hook.Attach();
+            _hook = hook;
+            return hook.Trampoline;
+        }
+        IntPtr target = code;
+        step.CreateDelegate<Action<IntPtr, IntPtr>>()((IntPtr)(&target), detour);
+        if (target == IntPtr.Zero || target == code) throw new InvalidOperationException("MelonLoader did not set the hook");
+        return Marshal.GetDelegateForFunctionPointer<ExecuteFn>(target);
     }
 
     private static void OnBegin(ScriptableRenderContext context, Camera cam)
@@ -102,7 +151,7 @@ internal static unsafe class Carrier
     {
         Slot mine = null;
         foreach (var s in Slots) if (s.Address == self) { mine = s; break; }
-        if (mine == null) { _hook.Trampoline(self, context, renderingData, method); return; }
+        if (mine == null) { _original(self, context, renderingData, method); return; }
         if (_failed) return;
         try
         {

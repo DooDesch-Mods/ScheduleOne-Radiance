@@ -68,7 +68,7 @@ internal static partial class Lab
 
     /// <summary>Whether the effect draws at this moment, and if not, why.</summary>
     internal static string State() => !_inWorld ? "no, not in a world" : !Options.Any ? "no, everything is switched off"
-        : !On ? "NO, it could not start, see the MelonLoader log" : Elsewhere() ? "no, it stays off in the Backrooms" : "yes";
+        : !Carrier.Installed ? "NO, it could not hook into the renderer, see the MelonLoader log" : !On ? "NO, it could not start, see the MelonLoader log" : Elsewhere() ? "no, it stays off in the Backrooms" : "yes";
 
     /// <summary>Takes over what the player has chosen. In the menu there is nothing to do yet, the world asks again when it is loaded.</summary>
     internal static void Follow()
@@ -158,8 +158,9 @@ internal static partial class Lab
     {
         if (_ready) Carrier.TryInstall();
         Arrive();
-        if (_ready && Camera.main != null) Style.Tick(On && !Elsewhere(), Camera.main.transform.position);
-        if (!On || !_ready || Camera.main == null || Elsewhere()) return;
+        if (_ready && Camera.main != null) Style.Tick(On && Carrier.Installed && !Elsewhere(), Camera.main.transform.position);
+        // Without the hook nothing gets drawn, so nothing is worked out for it either.
+        if (!On || !_ready || !Carrier.Installed || Camera.main == null || Elsewhere()) return;
         var at = Camera.main.transform.position;
         Sky.Tick(at);
         Rain.Tick();
