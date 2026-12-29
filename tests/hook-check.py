@@ -29,7 +29,7 @@ def s1(*args):
 
 
 def log():
-    return s1("log", "--grep", r"carrier:|\[Radiance\]", "-n", "300")
+    return s1("log", "--grep", "[Radiance]", "-n", "1000")
 
 
 def check(name, ok, seen=""):
@@ -37,6 +37,9 @@ def check(name, ok, seen=""):
     print(f"{'PASS' if ok else 'FAIL'}  {name}  {seen}".rstrip())
 
 
+# The slot keeps the player's own choice, which may be off, so the script picks a step itself.
+print(s1("run", "lab", "options", "overall", "3"))
+print(s1("time", "1200"))
 deadline = time.time() + 90
 text = log()
 while "first run of 'grade'" not in text and time.time() < deadline:
@@ -50,11 +53,17 @@ check("all three passes ran", all(f"first run of '{n}'" in text for n in ("solid
 check("failed tries are announced once", text.count("cannot hook into the game's renderer yet") == (1 if FAIL else 0))
 if FAIL:
     check("the hook comes at the next try", f"hook set at try {FAIL + 1}, the effect is on" in text)
-check("no error from the hook or a pass", not any(w in text for w in ("pass '", "stays off", "the effect is off: ")))
+check("no error from the hook or a pass", not any(w in text for w in ("[ERROR]", "carrier: pass '", "the effect is off: ")))
 
 state = s1("run", "lab", "state")
 print(state)
 check("the passes count runs", "NOT HOOKED" not in state and "FAILED" not in state and "ran 0x" not in state and "ran " in state)
-print("screenshot:", s1("shot").strip())
+# The same view with and without the effect, to be looked at.
+time.sleep(10)
+print("screenshot with the effect:", s1("shot").strip())
+s1("run", "lab", "off")
+time.sleep(3)
+print("screenshot without it:", s1("shot").strip())
+s1("run", "lab", "on")
 print(f"{results.count(True)} of {len(results)} passed")
 sys.exit(0 if all(results) else 1)
