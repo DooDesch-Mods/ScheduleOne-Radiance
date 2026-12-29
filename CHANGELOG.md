@@ -3,6 +3,18 @@
 All notable changes to Radiance are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-29
+
+### Changed
+
+- I went over the game's materials: metal, tiles and wooden floors shine more, while brick, cloth and cardboard stay matt.
+- Worn patches on the asphalt catch a bit of light, so roads look used.
+
+### Fixed
+
+- Indoor light is there much sooner after loading, teleporting or a long jump across the map. It could take ten seconds.
+- Going back to the main menu no longer writes "no graphics page found in scene Menu" into the log.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

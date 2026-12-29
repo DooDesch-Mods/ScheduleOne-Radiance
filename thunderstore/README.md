@@ -8,7 +8,7 @@
 
 > Lumen-style lighting for Schedule I: light picks up colour, floors shine, and lamps glow in the water.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.1-blue)
 ![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
 [![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de)
@@ -20,7 +20,7 @@
 ## Features
 
 - **Light with colour:** Light bounces off walls and floors and takes their colour with it. Point your flashlight at something red at night and the ground next to it turns red too.
-- **Reflections:** Polished floors, windows and water mirror what is around them.
+- **Reflections:** Metal, tiles, polished wood, windows and water mirror what is around them. Brick, cloth and cardboard stay matt.
 - **Wet streets:** When it rains, the pavement shines under the street lamps.
 - **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden.
 - **Nights:** They stay dark, only a touch brighter than before, and street lamps show up in the water.
