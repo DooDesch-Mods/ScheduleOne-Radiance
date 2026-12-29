@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The shared build files lie beside this folder on a developer's PC and inside it on the build server. -->
+  <PropertyGroup>
+    <Shared>$(MSBuildThisFileDirectory)../Workspace</Shared>
+    <Shared Condition="Exists('$(MSBuildThisFileDirectory)Workspace/build')">$(MSBuildThisFileDirectory)Workspace</Shared>
+  </PropertyGroup>
+
+  <Import Project="$(Shared)/build/Hardening.props" />
+
+  <ItemGroup>
+    <Compile Remove="Workspace/**/*.cs" />
+  </ItemGroup>
+
+  <Import Project="$(Shared)/build/ModVersion.props" />
+  <Import Project="$(Shared)/build/Deploy.props" Condition="Exists('$(Shared)/build/Deploy.props')" />
+
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);unity/**;Workspace/**</DefaultItemExcludes>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Radiance</RootNamespace>
+    <AssemblyName>Radiance</AssemblyName>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <IsPackable>false</IsPackable>
+    <!-- Never bumped: the release version comes from the tag (-p:Version=X.Y.Z). -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <MelonLoaderMinimum>0.7.5</MelonLoaderMinimum>
+    <NoWarn>$(NoWarn);MSB3277;MSB3245</NoWarn>
+    <!-- Radiance draws inside the renderer that game 0.4.9 rebuilt, so it builds against 0.4.9f5 only. -->
+    <WorkspaceLibPath Condition="'$(WorkspaceLibPath)' == ''">$(Shared)/lib-0.4.9f5</WorkspaceLibPath>
+    <Game>$(WorkspaceLibPath)/il2cpp/game</Game>
+    <Melon>$(WorkspaceLibPath)/il2cpp/melonloader</Melon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="$(Melon)/MelonLoader.dll" Private="false" />
+    <Reference Include="$(Melon)/0Harmony.dll" Private="false" />
+    <Reference Include="$(Melon)/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(Melon)/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(Melon)/UnityEngine.Il2CppAssetBundleManager.dll" Private="false" />
+    <Reference Include="$(Game)/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppSystem.dll" Private="false" />
+    <Reference Include="$(Game)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppScheduleOne.Core.dll" Private="false" />
+    <Reference Include="$(Game)/Il2CppFishNet.Runtime.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.TerrainModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.Localization.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(Game)/UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
+    <Reference Include="$(Game)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <!-- Console commands and measurements. A build for players does not contain them. -->
+    <Compile Remove="ConsolePatch.cs;Lab.Console.cs;Bench.cs;Clip.cs;Info.cs" />
+  </ItemGroup>
+
+  <!-- Without the shader bundle the mod could only fail, so a build for players must not come without it. -->
+  <Target Name="NeedsBundle" BeforeTargets="CoreCompile" Condition="'$(Configuration)' != 'Debug' And !Exists('Assets/radiance')">
+    <Error Text="Assets/radiance is missing. Build the shaders first: pwsh -File unity/build.ps1" />
+  </Target>
+
+  <ItemGroup>
+    <!-- Built by unity/build.ps1. -->
+    <EmbeddedResource Include="Assets/radiance" LogicalName="Radiance.bundle" Condition="Exists('Assets/radiance')" />
+  </ItemGroup>
+
+  <Import Project="$(Shared)/build/L10n.props" />
+
+  <Target Name="PostBuild" AfterTargets="Build" Condition="Exists('$(ModsDirectory)')">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsDirectory)" />
+  </Target>
+
+</Project>

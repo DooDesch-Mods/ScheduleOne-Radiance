@@ -1,0 +1,13 @@
+{
+  "Light": "ライティング",
+  "Reflections": "反射",
+  "Film look": "シネマティック",
+  "Off": "オフ",
+  "On": "オン",
+  "Low": "低",
+  "Medium": "中",
+  "High": "高",
+  "Ultra": "ウルトラ",
+  "Custom": "カスタム",
+  "Handled by Radiance": "Radianceが制御中"
+}

@@ -1,0 +1,472 @@
+#pragma kernel Gather
+#pragma kernel Settle
+#pragma kernel Smooth
+#pragma kernel Mirror
+#pragma kernel MirrorSettle
+#pragma kernel Meter
+#pragma kernel Throw
+#pragma kernel Hot
+#pragma kernel Rain
+#define LAB_TRACE
+#include "LabScene.hlsl"
+int _Frame;
+float _SkyGain, _RayLength;
+float _Bounce, _Bleed; // strength and colour of the light that comes from surfaces; the light of the sky stays as it is
+SamplerState sampler_LinearClamp;
+float _WaterFar;    // as far as open water shows what is in the voxels
+float _Streak;      // strength of the lamps in water
+Texture2D<float> _LabRainMap;
+
+#define LIGHTS 64
+#define HOT 4
+int _Lamps;
+float4 _LampAt[LIGHTS], _LampColor[LIGHTS], _LampDir[LIGHTS], _LampCone[LIGHTS]; // as in LabRelight
+int _HotLamps;
+float4 _HotAt[HOT], _HotColor[HOT], _HotDir[HOT], _HotCone[HOT];
+
+// ---- light on the picture ----------------------------------------------------------------------------------------
+
+Texture2D _GBuffer0, _GBuffer1, _GBuffer2, _CameraDepthTexture, _CameraOpaqueTexture;
+Texture2D _LabNow;      // the picture with the light of sun and lamps only
+Texture2D _GiSeen;      // traced light to add to it, seen through _SeenToClip
+float4x4 _SeenToClip;
+float _SeenGain;
+int _Panes;
+SamplerState sampler_PointClamp;
+RWTexture2D<float4> _Out;
+RWTexture2D<float4> _GuideOut;
+Texture2D _In, _Past, _PastGuide, _Guide;
+float4x4 _FromClip, _ToClip, _PastToClip;
+float4 _Size;       // of the traced picture, zw = 1 / size
+float4 _FullSize;
+float4 _CamAt;
+float4 _CamFwd;
+float4 _Depth;      // zbuffer params
+int _Soft; // 1 = both sides of a difference count alike, which keeps the light of rare bright rays
+int _Rays, _Step, _ScreenSteps, _UseVoxels, _Look;
+float _ScreenReach, _Keep, _MinSmooth;
+
+float Eye(float raw) { return 1 / (_Depth.z * raw + _Depth.w); }
+float3 WorldAt(float2 uv, float raw)
+{
+    float4 p = mul(_FromClip, float4(uv * 2 - 1, raw, 1));
+    return p.xyz / p.w;
+}
+float3 Screen(float3 p, float4x4 m)
+{
+    float4 c = mul(m, float4(p, 1));
+    return float3(c.xy / c.w * 0.5 + 0.5, c.w);
+}
+int2 FullPixel(uint2 id) { return min((int2)((id + 0.5) * _Size.zw * _FullSize.xy), (int2)_FullSize.xy - 1); }
+
+// Colour of a spot on the picture. Solid surfaces are traced before their ambient light is on the picture, so it is added
+// here: what they got last time, or the game's flat light where that is unknown. Glass and water come later and find the
+// finished picture.
+float3 SeenAt(float2 uv, float3 p)
+{
+    if (_Panes) return _CameraOpaqueTexture.SampleLevel(sampler_LinearClamp, uv, 0).rgb;
+    int3 q = int3(uv * _FullSize.xy, 0);
+    float3 s = Screen(p, _SeenToClip);
+    float4 g = all(s.xy > 0) && all(s.xy < 1) ? _GiSeen.SampleLevel(sampler_LinearClamp, s.xy, 0) : 0;
+    float3 light = g.a > 0.5 ? g.rgb / min(g.a, 1) : AmbientSH(normalize(_GBuffer2.Load(q).xyz + 1e-5));
+    return _LabNow.Load(q).rgb + _GBuffer0.Load(q).rgb * (1 - max(_GBuffer1.Load(q).r, 0.04)) * light * _SeenGain;
+}
+
+// First try: what the ray meets in the picture itself. Returns the colour, or how far the ray surely was free.
+// body > 0 is for open water: whatever stands at the shore counts as that many metres deep, and a ray that passes behind
+// a railing goes on. Without it every post would tear a strip of sky into the picture of the shore.
+bool TraceScreen(float3 o, float3 d, float reach, int steps, float jitter, float body, out float3 color, out float free)
+{
+    color = 0; free = 0;
+    float3 a = Screen(o, _ToClip);
+    float ahead = dot(d, _CamFwd.xyz);
+    if (ahead < 0) reach = min(reach, (a.z - 0.15) / -ahead);
+    if (reach <= 0) return false;
+    float last = 0;
+    [loop] for (int i = 0; i < steps; i++)
+    {
+        float k = (i + jitter) / steps;
+        float t = reach * k * k + 0.02;
+        float3 s = Screen(o + d * t, _ToClip);
+        if (any(s.xy < 0) || any(s.xy > 1) || s.z < 0.1) return false;
+        float raw = _CameraDepthTexture.SampleLevel(sampler_PointClamp, s.xy, 0).r;
+        float scene = Eye(raw), behind = s.z - scene;
+        float thick = max(max(0.08, body), (t - last) * 1.3);
+        if (behind > 0.01 * s.z * 0.5 + 0.01)
+        {
+            if (behind > thick + 0.1)
+            {
+                if (body <= 0) return false; // went behind something, the voxels know better
+                last = t;
+                continue;
+            }
+            float near = last, far = t;
+            [unroll] for (int r = 0; r < 4; r++)
+            {
+                float m = (near + far) * 0.5;
+                float3 q = Screen(o + d * m, _ToClip);
+                if (q.z > Eye(_CameraDepthTexture.SampleLevel(sampler_PointClamp, q.xy, 0).r) + 0.01) far = m; else near = m;
+            }
+            float3 q = Screen(o + d * far, _ToClip);
+            color = min(SeenAt(q.xy, o + d * far), 30);
+            free = far;
+            return true;
+        }
+        last = t; free = t;
+    }
+    return false;
+}
+
+float3 FromSurface(float3 c) { return max(lerp(dot(c, float3(0.3, 0.6, 0.1)), c, _Bleed), 0) * _Bounce; }
+
+float3 Radiance(float3 p, float3 n, float3 d, float jitter, float reach, int steps, bool mirror, float mip, float body, out float far)
+{
+    float3 c; float free;
+    float3 o = p + n * 0.02;
+    if (steps > 0 && TraceScreen(o, d, reach, steps, jitter, body, c, free)) { far = free; return mirror ? InFog(c, free) : FromSurface(c); }
+    far = _RayLength;
+    if (_UseVoxels == 0) return mirror ? SkyMirror(d, mip) : AmbientSH(d) * _SkyGain;
+    // Out of the voxel the surface itself lies in.
+    float size = _LabLevel[0].w;
+    for (int l = LEVELS - 1; l >= 0; l--) if (Inside(p, l, 1)) size = _LabLevel[l].w;
+    float3 from = p + n * size * 1.1 + d * size * 0.5;
+    // In a corner the start lies in a full voxel of the next wall. It must not block every ray at once.
+    TraceFree = mirror ? size * 1.5 : size * 0.6;
+    VoxelHit h = TraceVoxels(from, d, _RayLength, mirror ? 128 : 64);
+    TraceFree = 0;
+    // Water shows voxels up to a set distance. Cut off too near, only the foot of a house would lie in it as a lone patch.
+    if (body > 0 && h.t > _WaterFar) h.hit = false;
+    if (!h.hit) return mirror ? SkyMirror(d, mip) : h.lost ? 0 : AmbientSH(d) * _SkyGain;
+    far = h.t + size;
+    return mirror ? InFog(HitLightSmooth(h, from, d), h.t) : FromSurface(HitLight(h, d));
+}
+
+// Where the rays of a pixel go. Neighbours and frames share the hemisphere evenly among them, so that few rays already add up
+// to calm light. Drawn by chance they leave clouds on the walls.
+float Weave(float2 p) { return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715)))); }
+float2 Even(uint2 id, uint n)
+{
+    return frac(float2(Weave(id), Weave(id + uint2(47, 17))) + float2(n * 3242174889u, n * 2447445414u) / 4294967296.0);
+}
+
+[numthreads(8, 8, 1)]
+void Gather(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    int2 px = FullPixel(id.xy);
+    float raw = _CameraDepthTexture[px].r;
+    if (raw <= 0) { _Out[id.xy] = 0; _GuideOut[id.xy] = 0; return; }
+    float2 uv = (px + 0.5) * _FullSize.zw;
+    float3 p = WorldAt(uv, raw), n = normalize(_GBuffer2[px].xyz + 1e-5);
+    uint seed = LabHash(id.x + id.y * 4099 + _Frame * 26699);
+    float3 sum = 0; float far = 0;
+    if (_Look > 0)
+    {
+        // The voxels as the camera would see them: 1 their light, 2 their colour, 3 the level.
+        float3 d = normalize(p - _CamAt.xyz), albedo, glow;
+        VoxelHit h = TraceVoxels(_CamAt.xyz, d, 200, 256);
+        float3 c = 0;
+        if (h.hit && _Look == 1) c = HitLight(h, d);
+        if (h.hit && _Look == 2) { float3 q = d * d; int m = q.x > q.y && q.x > q.z ? 0 : q.y > q.z ? 1 : 2; UnpackSurface(_LabSurface[FaceCell(CellOf(h.voxel, h.level), m * 2 + (d[m] > 0 ? 1 : 0))], albedo, glow); c = albedo + glow; }
+        if (h.hit && _Look == 3) c = float3(h.level == 0, h.level == 1, h.level == 2);
+        _Out[id.xy] = float4(c, 1); _GuideOut[id.xy] = float4(n, Eye(raw));
+        return;
+    }
+    for (int i = 0; i < _Rays; i++)
+    {
+        float3 d = CosDir(n, Even(id.xy, _Frame * _Rays + i));
+        float t;
+        float3 c = Radiance(p, n, d, Rnd(seed), _ScreenReach, _ScreenSteps, false, 4, 0, t);
+        sum += min(c, 12);
+        far += min(t, 4);
+    }
+    _Out[id.xy] = float4(sum / _Rays, far / _Rays);
+    _GuideOut[id.xy] = float4(n, Eye(raw));
+}
+
+// Mixes the new picture with the one before, where the same spot was visible then.
+[numthreads(8, 8, 1)]
+void Settle(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    float4 g = _Guide[id.xy], now = _In[id.xy];
+    if (g.w <= 0) { _Out[id.xy] = 0; return; }
+    int2 px = FullPixel(id.xy);
+    float3 p = WorldAt((px + 0.5) * _FullSize.zw, _CameraDepthTexture[px].r);
+    float3 s = Screen(p, _PastToClip);
+    float count = 0; float3 old = 0; float weight = 0;
+    if (all(s.xy > 0) && all(s.xy < 1))
+    {
+        float2 at = s.xy * _Size.xy - 0.5; int2 b = (int2)floor(at); float2 f = at - b;
+        [unroll] for (int i = 0; i < 4; i++)
+        {
+            int2 k = int2(i & 1, i >> 1), q = clamp(b + k, 0, (int2)_Size.xy - 1);
+            float4 pg = _PastGuide[q];
+            if (abs(pg.w - s.z) > 0.03 * s.z + 0.02 || dot(pg.xyz, g.xyz) < 0.8) continue;
+            float2 m = lerp(1 - f, f, k); float w = m.x * m.y + 1e-3;
+            float4 c = _Past[q];
+            old += c.rgb * w; count += c.a * w; weight += w;
+        }
+    }
+    if (weight > 0.01) { old /= weight; count /= weight; } else count = 0;
+    // The past is not held near the neighbours of this frame: few rays meet a small lamp, so most frames would call
+    // its light wrong and throw it away. A lamp that goes out fades within _Keep frames instead.
+    count = min(count + 1, _Keep);
+    _Out[id.xy] = float4(lerp(old, now.rgb, 1 / count), count);
+}
+
+Texture2D _PaneNormal;  // glass, water and car paint: normal, smoothness
+Texture2D _PaneDepth;
+
+[numthreads(8, 8, 1)]
+void Smooth(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    float4 g = _Guide[id.xy], c = _In[id.xy];
+    if (g.w <= 0) { _Out[id.xy] = 0; return; }
+    // Glass and water stay sharp, only the rougher car paint is smoothed.
+    if (_Panes && _PaneNormal[FullPixel(id.xy)].a > 0.93) { _Out[id.xy] = c; return; }
+    static const float K[3] = { 0.375, 0.25, 0.0625 };
+    float3 sum = 0; float total = 0;
+    float here = dot(c.rgb, float3(0.3, 0.6, 0.1));
+    float loose = 4.0 / max(c.a, 1) + 0.6;
+    [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++)
+    {
+        int2 q = (int2)id.xy + int2(x, y) * _Step;
+        if (any(q < 0) || any(q >= (int2)_Size.xy)) continue;
+        float4 o = _Guide[q];
+        if (o.w <= 0) continue;
+        float4 v = _In[q];
+        float w = K[abs(x)] * K[abs(y)] * pow(saturate(dot(o.xyz, g.xyz)), 16);
+        w *= exp(-abs(o.w - g.w) / (0.02 * g.w * _Step + 0.02));
+        float there = dot(v.rgb, float3(0.3, 0.6, 0.1));
+        w *= exp(-abs(there - here) / ((_Soft ? max(here, there) : here) * loose + 0.03));
+        sum += v.rgb * w; total += w;
+    }
+    _Out[id.xy] = float4(total > 1e-4 ? sum / total : c.rgb, c.a);
+}
+
+// ---- lamps on the move -------------------------------------------------------------------------------------------
+
+RWTexture2D<float4> _SparkOut;
+
+[numthreads(32, 1, 1)]
+void Throw(uint3 id : SV_DispatchThreadID)
+{
+    int i = id.x;
+    _SparkOut[int2(i, 0)] = _SparkOut[int2(i, 1)] = _SparkOut[int2(i, 2)] = 0;
+    if (i >= _LabSparks || _HotLamps <= 0) return;
+    int j = i % _HotLamps, k = i / _HotLamps, count = max(_LabSparks / _HotLamps, 1);
+    if (k >= count) return;
+    float3 at = _HotAt[j].xyz, fwd = _HotDir[j].xyz;
+    bool spot = _HotColor[j].w > 0.5;
+    float edge = spot ? _HotDir[j].w : -1, z = 1 - (1 - edge) * (k + 0.5) / count, r = sqrt(saturate(1 - z * z)), phi = k * 2.3999632;
+    float3 up = abs(fwd.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0), t = normalize(cross(up, fwd)), b = cross(fwd, t);
+    float3 d = normalize(t * r * cos(phi) + b * r * sin(phi) + fwd * z);
+    TraceFree = _HotCone[j].w;
+    VoxelHit h = TraceVoxels(at, d, _HotAt[j].w, 96);
+    TraceFree = 0;
+    if (!h.hit) return;
+    int3 c = CellOf(h.voxel, h.level);
+    int face = -1; float most = 0;
+    for (int a = 0; a < 3; a++)
+    {
+        int f = a * 2 + (d[a] > 0 ? 1 : 0);
+        if (_LabSurface[FaceCell(c, f)] != 0 && abs(d[a]) > most) { most = abs(d[a]); face = f; }
+    }
+    if (face < 0) return;
+    uint s = _LabSurface[FaceCell(c, face)];
+    if (((uint)_HotCone[j].z & LayersOf(s)) == 0) return;
+    float3 albedo, glow, n = AxisOf[face], p = at + d * h.t;
+    UnpackSurface(s, albedo, glow);
+    // Where the camera sees the spot too, the picture knows place, slope and colour exactly.
+    float3 q = Screen(p, _ToClip);
+    if (all(q.xy > 0) && all(q.xy < 1) && q.z > 0.1)
+    {
+        float raw = _CameraDepthTexture.SampleLevel(sampler_PointClamp, q.xy, 0).r;
+        float3 seen = WorldAt(q.xy, raw);
+        if (raw > 0 && distance(seen, p) < _LabLevel[h.level].w * 2)
+        {
+            int3 px = int3(q.xy * _FullSize.xy, 0);
+            p = seen; n = normalize(_GBuffer2.Load(px).xyz + 1e-5);
+            albedo = _GBuffer0.Load(px).rgb * (1 - max(_GBuffer1.Load(px).r, 0.04));
+        }
+    }
+    float far = max(distance(p, at), 0.05), slope = saturate(dot(n, -d));
+    float fade = saturate(1 - pow(far / _HotAt[j].w, 4)); fade *= fade;
+    if (spot) fade *= pow(saturate((z - edge) / max(_HotCone[j].x - edge, 0.001)), 2);
+    // The angle a ray stands for times the strength of the lamp is the light that lands, however far or slanted the surface is.
+    float angle = 6.2831853 * (1 - edge) / count;
+    if (slope <= 0) return;
+    _SparkOut[int2(i, 0)] = float4(p + n * 0.02, angle * far * far / max(slope, 0.2));
+    _SparkOut[int2(i, 1)] = float4(n, 0);
+    _SparkOut[int2(i, 2)] = float4(albedo * _HotColor[j].rgb * fade * angle, 0);
+}
+
+[numthreads(8, 8, 1)]
+void Hot(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    int2 px = FullPixel(id.xy);
+    float raw = _CameraDepthTexture[px].r;
+    if (raw <= 0) { _Out[id.xy] = 0; _GuideOut[id.xy] = 0; return; }
+    float3 p = WorldAt((px + 0.5) * _FullSize.zw, raw), n = normalize(_GBuffer2[px].xyz + 1e-5);
+    uint seed = LabHash(id.x + id.y * 4099 + _Frame * 9173);
+    float size = _LabLevel[0].w;
+    for (int l = LEVELS - 1; l >= 0; l--) if (Inside(p, l, 1)) size = _LabLevel[l].w;
+    _Out[id.xy] = float4(FromSparks(p, n, size, seed), 1);
+    _GuideOut[id.xy] = float4(n, Eye(raw));
+}
+
+// ---- rain --------------------------------------------------------------------------------------------------------
+
+RWTexture2D<float> _RainOut;
+
+// Wet is what looks up and has nothing above it.
+[numthreads(8, 8, 1)]
+void Rain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    int2 px = FullPixel(id.xy);
+    float raw = _CameraDepthTexture[px].r;
+    float3 n = normalize(_GBuffer2[px].xyz + 1e-5);
+    // Leaves and grass let the water run off. They are told by their colour.
+    float3 leaf = _GBuffer0[px].rgb;
+    float open = smoothstep(0.75, 0.92, n.y) * (1 - smoothstep(1.1, 1.35, leaf.g / max(max(leaf.r, leaf.b), 0.004)));
+    if (raw <= 0 || open <= 0) { _RainOut[id.xy] = 0; return; }
+    float3 p = WorldAt((px + 0.5) * _FullSize.zw, raw);
+    TraceFree = 0.6;
+    float dry = 0;
+    [unroll] for (int i = 0; i < 4; i++) dry += TraceVoxels(p + n * 0.3 + float3((i & 1) - 0.5, 0, (i >> 1) - 0.5) * 0.5, float3(0.02, 1, 0.01), 40, 48).hit;
+    _RainOut[id.xy] = open * (1 - dry / 4);
+}
+
+// A lamp in moving water: the waves that happen to tilt right carry its light to the eye, over a long stretch towards it.
+// After Cook and Torrance with the slopes of Beckmann. The way light bends at the surface comes on top later.
+float3 Streaks(float3 p, float3 v, float slope, float size, inout uint seed)
+{
+    float3 all = 0, dir = 0; float sum = 0, far = 0;
+    for (int i = 0; i < _Lamps; i++)
+    {
+        float3 to = _LampAt[i].xyz - p; float d2 = max(dot(to, to), 1), d = sqrt(d2); to /= d;
+        // Lamps of rooms alone do not reach the street.
+        if (to.y <= 0.005 || ((uint)_LampCone[i].z & 1u) == 0 || _LampAt[i].w < 3) continue;
+        float3 h = normalize(to + v);
+        float c2 = max(h.y * h.y, 1e-3), many = exp(-(1 - c2) / (c2 * slope * slope)) / (3.14159 * slope * slope * c2 * c2);
+        float3 c = _LampColor[i].rgb * many / (4 * max(v.y, 0.06) * d2);
+        float w = max(c.r, max(c.g, c.b));
+        if (w <= 1e-5) continue;
+        all += c; sum += w;
+        if (Rnd(seed) * sum < w) { dir = to; far = d; }
+    }
+    if (sum <= 1e-4) return 0;
+    TraceFree = size;
+    bool shut = TraceVoxels(p + float3(0, size * 1.1, 0), dir, max(far - 1.5, 0), 96).hit;
+    TraceFree = 0;
+    return shut ? 0 : all;
+}
+
+// ---- mirrors -----------------------------------------------------------------------------------------------------
+
+float3 GgxHalf(float3 n, float rough, float2 u)
+{
+    float a = rough * rough, phi = 6.2831853 * u.x;
+    float c = sqrt((1 - u.y) / (1 + (a * a - 1) * u.y)), s = sqrt(saturate(1 - c * c));
+    float3 up = abs(n.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0), t = normalize(cross(up, n)), b = cross(n, t);
+    return normalize(t * s * cos(phi) + b * s * sin(phi) + n * c);
+}
+
+[numthreads(8, 8, 1)]
+void Mirror(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    int2 px = FullPixel(id.xy);
+    float raw = _Panes ? _PaneDepth[px].r : _CameraDepthTexture[px].r;
+    float4 g = _Panes ? _PaneNormal[px] : _GBuffer2[px];
+    if (!_Panes) g.a = Polished(g.a, normalize(g.xyz + 1e-5));
+    float rain = _Panes ? 0 : _LabWet * _LabRainMap.SampleLevel(sampler_LinearClamp, (px + 0.5) * _FullSize.zw, 0);
+    if (raw <= 0 || (g.a < _MinSmooth && rain < 0.05) || (_Panes && _CameraDepthTexture[px].r > raw * 1.002)) { _Out[id.xy] = 0; _GuideOut[id.xy] = 0; return; }
+    float3 p = WorldAt((px + 0.5) * _FullSize.zw, raw), n = normalize(g.xyz), v = normalize(p - _CamAt.xyz);
+    if (rain > 0) { Wet(p, rain, n, g.a); g.xyz = n; }
+    if (dot(n, v) > 0) n = normalize(n - v * dot(n, v) * 1.01);
+    float rough = 1 - g.a;
+    uint seed = LabHash(id.x + id.y * 4099 + _Frame * 15731);
+    float3 m = GgxHalf(n, rough, float2(Rnd(seed), Rnd(seed) * 0.85));
+    float3 d = reflect(v, m);
+    if (dot(d, n) < 0.01) d = normalize(d + n * (0.02 - dot(d, n)));
+    float t;
+    // Open water shows the far shore, which lies beyond the voxels.
+    bool water = _Panes && g.a > 0.98;
+    float3 c = Radiance(p, n, d, Rnd(seed), water ? 160 : 40, water ? 96 : 40, true, rough * 5, water ? 5 : 0, t);
+    // A lamp in the voxels is a block of light. On wet ground its shine comes from the lamp itself, just below, so the block is held down.
+    if (!_Panes && rain > 0.05) c *= lerp(1, min(1, 0.15 / max(max(c.r, max(c.g, c.b)), 1e-3)), saturate(rain * 4));
+    // Wet ground is lit by the lamps of the game themselves, but as dry, so their shine on it is missing as well.
+    if (_Streak > 0 && (water || rain > 0.05)) c += Streaks(p, -v, water ? 0.13 : 0.2, _LabLevel[2].w, seed) * _Streak * (water ? 1 : rain);
+    // Bright sparks are held down, they would crawl.
+    c = c / (1 + max(c.r, max(c.g, c.b)) * 0.05);
+    _Out[id.xy] = float4(c, 1);
+    _GuideOut[id.xy] = float4(n, Eye(raw));
+}
+
+[numthreads(8, 8, 1)]
+void MirrorSettle(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_Size.xy)) return;
+    float4 g = _Guide[id.xy], now = _In[id.xy];
+    if (g.w <= 0) { _Out[id.xy] = 0; return; }
+    int2 px = FullPixel(id.xy);
+    float raw = _Panes ? _PaneDepth[px].r : _CameraDepthTexture[px].r;
+    float smooth0 = _Panes ? _PaneNormal[px].a : _GBuffer2[px].a;
+    if (!_Panes && _LabWet > 0) { float3 up = g.xyz; Wet(WorldAt((px + 0.5) * _FullSize.zw, raw), _LabWet * _LabRainMap.SampleLevel(sampler_LinearClamp, (px + 0.5) * _FullSize.zw, 0), up, smooth0); }
+    float3 mean = 0, sq = 0; float total = 0;
+    [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++)
+    {
+        int2 q = clamp((int2)id.xy + int2(x, y), 0, (int2)_Size.xy - 1);
+        float4 o = _Guide[q];
+        if (o.w <= 0 || dot(o.xyz, g.xyz) < 0.9) continue;
+        float3 c = _In[q].rgb;
+        mean += c; sq += c * c; total++;
+    }
+    mean /= total; sq = sqrt(max(sq / total - mean * mean, 0));
+    float3 p = WorldAt((px + 0.5) * _FullSize.zw, raw), s = Screen(p, _PastToClip);
+    float4 past = 0;
+    if (all(s.xy > 0) && all(s.xy < 1))
+    {
+        float4 pg = _PastGuide.SampleLevel(sampler_PointClamp, s.xy, 0);
+        if (abs(pg.w - s.z) < 0.03 * s.z + 0.02 && dot(pg.xyz, g.xyz) > 0.9) past = _Past.SampleLevel(sampler_LinearClamp, s.xy, 0);
+    }
+    float count = min(past.a + 1, _Keep);
+    // A clean mirror needs no neighbours, a rough one lives on them.
+    float3 fresh = lerp(mean, now.rgb, saturate((smooth0 - 0.85) * 8));
+    float3 old = clamp(past.rgb, mean - sq * 2.5 - 0.02, mean + sq * 2.5 + 0.02);
+    _Out[id.xy] = float4(lerp(old, fresh, 1 / count), count);
+}
+
+// ---- brightness of a place ---------------------------------------------------------------------------------------
+
+// The game fills every room with the same flat light. Traced light leaves closed rooms darker than the game meant them,
+// so its strength follows how much light arrives around the camera, in all directions, whichever way it looks.
+RWTexture2D<float> _Meter;
+float _MeterBlend, _MeterMax;
+groupshared float2 Seen[256];
+float Lum(float3 c) { return dot(c, float3(0.3, 0.6, 0.1)); }
+
+[numthreads(16, 16, 1)]
+void Meter(uint at : SV_GroupIndex)
+{
+    uint seed = LabHash(at + _Frame * 7411);
+    float z = 1 - 2 * (at + Rnd(seed)) / 256, phi = at * 2.3999632 + Rnd(seed), r = sqrt(saturate(1 - z * z));
+    float3 d = float3(r * cos(phi), z, r * sin(phi));
+    float flat = Lum(AmbientSH(d));
+    VoxelHit h = TraceVoxels(_CamAt.xyz, d, _RayLength, 64);
+    float3 c = h.hit ? FromSurface(HitLight(h, d)) : h.lost ? 0 : AmbientSH(d) * _SkyGain;
+    // A lamp in view says little about the room, so nothing counts more than four times the flat light.
+    float most = 4 * Lum(float3(_LabAmbient[0].w, _LabAmbient[1].w, _LabAmbient[2].w));
+    Seen[at] = float2(min(Lum(c), most), flat);
+    GroupMemoryBarrierWithGroupSync();
+    if (at != 0) return;
+    float2 sum = 0;
+    for (int i = 0; i < 256; i++) sum += Seen[i];
+    float gain = clamp(sum.y / max(sum.x, 1e-4), 1, _MeterMax), old = _Meter[uint2(0, 0)];
+    _Meter[uint2(0, 0)] = old <= 0 ? gain : lerp(old, gain, _MeterBlend);
+}

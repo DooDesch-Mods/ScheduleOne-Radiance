@@ -1,0 +1,83 @@
+# Radiance - New Lighting and Reflections
+
+> 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/radiance](https://support.doodesch.de/radiance).
+
+> 🕕 **Updates on Thunderstore:** To avoid flooding Thunderstore with small releases, I upload there at most once a day, so it can be a bit behind. If you want the newest version right away, get it from [GitHub](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/releases/latest).
+
+> Lumen-style lighting for Schedule I: light picks up colour, floors shine, and lamps glow in the water.
+
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Game](https://img.shields.io/badge/game-Schedule%20I-purple)
+![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.5-green)
+[![Discord](https://mods.doodesch.de/img/badge.svg)](https://mods.doodesch.de) [![Polyfill](https://polyfill.doomods.com/badge/radiance.svg)](https://polyfill.doomods.com/mod/radiance)
+
+![Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/header.jpg)
+
+## Features
+
+- **Light with colour:** Light bounces off walls and floors and takes their colour with it. Point your flashlight at something red at night and the ground next to it turns red too.
+- **Reflections:** Polished floors, windows and water mirror what is around them.
+- **Wet streets:** When it rains, the pavement shines under the street lamps.
+- **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden. Nights stay as dark as they are.
+- **Your choice:** Off, Low, Medium, High and Ultra, right in the game's graphics settings.
+
+![Without and with Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/dealership.jpg)
+
+![A parking lot at noon](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/parking-lot.jpg)
+
+## Settings
+
+Open the game's settings and go to Graphics. Changes work right away.
+
+| Row | Choices |
+|---|---|
+| Radiance | Off, Low, Medium, High, Ultra |
+| Light | Off, Low, Medium, High, Ultra |
+| Reflections | Off, Low, Medium, High, Ultra |
+| Film look | Off, On |
+
+It starts on Low. To switch it off, set the Radiance row to Off and the game looks like it did before. While Radiance runs, it takes over the game's own screen space reflections and ambient occlusion.
+
+## Performance
+
+How much longer a frame takes than without Radiance, on my PC (RX 7900 XTX, 1080p, rain at the waterfront):
+
+| Step | Usually | Single measurements |
+|---|---|---|
+| Low | 7 % | 3 to 12 % |
+| Medium | 9 % | 1 to 16 % |
+| High | 10 % | 3 to 20 % |
+| Ultra | 17 % | 14 to 28 % |
+
+A weaker card can lose more.
+
+## Requirements
+
+- Schedule I 0.4.9f5 or newer (IL2CPP, the normal Steam version). On older versions Radiance stays off.
+- [MelonLoader 0.7.5 Open-Beta](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.5)
+
+## Good to know
+
+- Other players in co-op do not need it. It saves nothing in your savegame.
+- Moving cars show up late or blurry in reflections. Parked ones are fine.
+- It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
+- I only tested on an AMD RX 7900 XTX with DirectX 11. DirectX 12 and other cards are untested. If something looks wrong, tell me which card you have.
+- English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
+
+## Community
+
+[![DooDesch Mods on Discord](https://mods.doodesch.de/img/card.svg)](https://mods.doodesch.de)
+
+Join the DooDesch Mods Discord: update pings, polls on what comes next, and playtests of new mods.
+
+## Credits
+
+Lumen is a feature of Unreal Engine by Epic Games. Radiance is my own code, inspired by it, and has nothing to do with Epic Games.
+
+## License
+
+MIT, see [LICENSE.md](https://github.com/DooDesch-Mods/ScheduleOne-Radiance/blob/main/LICENSE.md).
+
+This mod is written with help from generative AI tools (Anthropic Claude, OpenAI Codex).
+
+If you have fun with it, a like on the [Thunderstore page](https://thunderstore.io/c/schedule-i/p/DooDesch/Radiance/) really helps other people find it (thumbs up next to Download, you need to be logged in) - ty either way, and lemme know if anything breaks or you've got ideas

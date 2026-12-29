@@ -1,0 +1,13 @@
+{
+  "Light": "光照",
+  "Reflections": "反射",
+  "Film look": "电影风格",
+  "Off": "关",
+  "On": "开",
+  "Low": "低",
+  "Medium": "中",
+  "High": "高",
+  "Ultra": "极高",
+  "Custom": "自定义",
+  "Handled by Radiance": "由 Radiance 控制"
+}

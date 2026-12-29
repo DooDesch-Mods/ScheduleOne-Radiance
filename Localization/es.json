@@ -1,0 +1,13 @@
+{
+  "Light": "Iluminación",
+  "Reflections": "Reflejos",
+  "Film look": "Estilo de cine",
+  "Off": "No",
+  "On": "Sí",
+  "Low": "Bajo",
+  "Medium": "Medio",
+  "High": "Alto",
+  "Ultra": "Ultra",
+  "Custom": "Personalizado",
+  "Handled by Radiance": "A cargo de Radiance"
+}

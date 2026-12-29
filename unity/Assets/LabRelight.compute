@@ -1,0 +1,84 @@
+#pragma kernel Relight
+#define LAB_TRACE
+#define LAB_LIGHT_RW
+#include "LabScene.hlsl"
+int _Level, _Frame;
+
+// ---- light in the scene ------------------------------------------------------------------------------------------
+
+#define LIGHTS 64
+float4 _LampAt[LIGHTS];     // w = range
+float4 _LampColor[LIGHTS];  // w = 1 for a spot
+float4 _LampDir[LIGHTS];    // w = cosine of the outer cone
+float4 _LampCone[LIGHTS];   // x = cosine of the inner cone, y = 1 when the game gives it shadows, z = its light layers
+int _Lamps;
+float _LampGain, _GlowGain, _BounceGain, _Blend, _SkyGain;
+float _RayLength;
+int _Slice, _Slices;
+
+float3 LampLight(int i, float3 p, float3 n, out float3 to, out float far)
+{
+    to = _LampAt[i].xyz - p;
+    float d2 = max(dot(to, to), 0.01);
+    far = sqrt(d2);
+    to /= far;
+    float range = _LampAt[i].w, fade = saturate(1 - pow(far / range, 4));
+    float3 e = _LampColor[i].rgb * fade * fade / d2 * saturate(dot(n, to));
+    if (_LampColor[i].w > 0.5) e *= pow(saturate((dot(-to, _LampDir[i].xyz) - _LampDir[i].w) / max(_LampCone[i].x - _LampDir[i].w, 0.001)), 2);
+    return e;
+}
+
+[numthreads(4, 4, 4)]
+void Relight(uint3 id : SV_DispatchThreadID)
+{
+    // Every frame a part of the voxels, spread so that neighbours take turns.
+    uint3 cell0 = uint3(id.x, id.y, id.z * _Slices + (id.x + id.y * 3 + _Slice) % _Slices);
+    if (cell0.z >= SIDE) return;
+    int3 cell = int3(cell0.x, cell0.y + _Level * TALL, cell0.z);
+    if (_LabFull[cell] == 0) return;
+    int3 low = (int3)_LabLevel[_Level].xyz;
+    float size = _LabLevel[_Level].w;
+    float3 middle = (low + Wrap((int3)cell0 - low) + 0.5) * size;
+    uint seed = LabHash(cell.x + cell.y * 131 + cell.z * 131 * 197 + _Frame * 7919);
+    for (int f = 0; f < 6; f++)
+    {
+        int3 at = FaceCell(cell, f);
+        uint s = _LabSurface[at];
+        if (s == 0) continue;
+        float3 albedo, glow;
+        UnpackSurface(s, albedo, glow);
+        float3 n = AxisOf[f];
+        float3 o = middle + n * size * 0.75, light = 0;
+        o += (float3(Rnd(seed), Rnd(seed), Rnd(seed)) - 0.5) * (1 - abs(n)) * size * 0.8;
+        // Beside a wall or under a car the start lies in a full voxel. It must not block every ray at once.
+        TraceFree = size * 0.6;
+        float sun = dot(n, _LabSunDir.xyz) * _LabSunDir.w;
+        if (sun > 0 && !TraceVoxels(o, _LabSunDir.xyz, 160, 96).hit) light += _LabSunColor.rgb * sun;
+        // One lamp stands for all of them, drawn by the share it would add.
+        float sum = 0, pick = 0; int chosen = -1; float3 e = 0, dir = 0; float far = 0;
+        uint layers = LayersOf(s);
+        for (int l = 0; l < _Lamps; l++)
+        {
+            if (((uint)_LampCone[l].z & layers) == 0) continue;
+            float3 to; float dist;
+            float3 c = LampLight(l, o, n, to, dist);
+            float w = max(c.r, max(c.g, c.b));
+            if (w <= 1e-4) continue;
+            sum += w;
+            if (Rnd(seed) * sum < w) { chosen = l; pick = w; e = c; dir = to; far = dist; }
+        }
+        // Most lamps of the game cast no shadows and light the floor below through a ceiling. The scene has to be lit like
+        // the picture, or a floor that is bright on screen would send no light to the walls around it.
+        // Where there are shadows, the last stretch before the lamp is its own housing, which the light passes.
+        if (chosen >= 0 && (_LampCone[chosen].y < 0.5 || !TraceVoxels(o, dir, max(far - max(size * 1.5, 1.5), 0), 64).hit)) light += min(e * (sum / pick), 20) * _LampGain;
+        float3 d = CosDir(n, float2(Rnd(seed), Rnd(seed)));
+        VoxelHit h = TraceVoxels(o, d, _RayLength, 64);
+        light += (h.hit ? HitLight(h, d) * _BounceGain : h.lost ? 0 : AmbientSH(d) * _SkyGain);
+        // What moving lamps throw back goes on from here to the second bounce. The first one never comes from the voxels.
+        if (_LabSparks > 0) light += FromSparks(o, n, size, seed);
+        float3 now = albedo * light + glow * _GlowGain;
+        float3 old = UnpackLight(_LabLight[at]);
+        _LabLight[at] = PackLight(min(all(old == 0) ? now : lerp(old, now, _Blend), 60));
+    }
+}
+

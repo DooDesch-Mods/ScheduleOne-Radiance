@@ -1,0 +1,95 @@
+#pragma kernel ClearDraft
+#pragma kernel Terrain
+#pragma kernel Commit
+#pragma kernel Bricks
+#define LAB_TRACE
+#include "LabScene.hlsl"
+int _Level;
+
+// ---- building the scene ------------------------------------------------------------------------------------------
+
+RWTexture3D<uint> _Draft;
+RWTexture3D<uint> _SurfaceOut;
+RWTexture3D<uint> _FullOut;
+RWTexture3D<uint> _BrickOut;
+RWTexture3D<uint> _LightOut;
+Texture3D<uint> _DraftIn;
+float4 _OldBox; // the box before the move, w = 0 when there was none
+
+[numthreads(8, 4, 8)]
+void ClearDraft(uint3 id : SV_DispatchThreadID) { _Draft[id] = 0; }
+
+Texture2D<float> _TerrainHeight;
+SamplerState sampler_LinearClamp;
+Texture2D _TerrainMix;
+Texture2D _TerrainColor0, _TerrainColor1, _TerrainColor2, _TerrainColor3;
+float4 _TerrainAt, _TerrainSize; // size.w = samples along a side
+float4 _TerrainTint[4];
+
+float Ground(float2 xz)
+{
+    float2 uv = (xz - _TerrainAt.xz) / _TerrainSize.xz;
+    float n = _TerrainSize.w;
+    return _TerrainHeight.SampleLevel(sampler_LinearClamp, (uv * (n - 1) + 0.5) / n, 0) * 65535.0 / 32766.0 * _TerrainSize.y + _TerrainAt.y;
+}
+
+// Roads and floors lie a few centimetres above the ground, often in the same voxel, and are what one sees there.
+void Fill(int3 at, uint value) { if (_Draft[at] == 0) _Draft[at] = value; }
+
+// One column of the box: the ground voxel, and the ones below it down to the lowest neighbour on a slope.
+[numthreads(8, 8, 1)]
+void Terrain(uint3 id : SV_DispatchThreadID)
+{
+    float4 box = _LabLevel[_Level];
+    float2 xz = (box.xz + id.xy + 0.5) * box.w;
+    float2 uv = (xz - _TerrainAt.xz) / _TerrainSize.xz;
+    if (any(uv < 0) || any(uv > 1)) return;
+    float h = Ground(xz), e = box.w;
+    float a = Ground(xz + float2(e, 0)), b = Ground(xz - float2(e, 0)), c = Ground(xz + float2(0, e)), d = Ground(xz - float2(0, e));
+    float3 n = normalize(float3(b - a, 2 * e, d - c));
+    float4 mix = _TerrainMix.SampleLevel(sampler_LinearClamp, uv, 0);
+    float3 color = _TerrainTint[0].rgb * mix.r + _TerrainTint[1].rgb * mix.g + _TerrainTint[2].rgb * mix.b + _TerrainTint[3].rgb * mix.a;
+    color /= max(dot(mix, 1), 0.01);
+    int top = (int)floor(h / box.w), low = (int)floor(min(h, min(min(a, b), min(c, d))) / box.w);
+    low = max(low, top - 8);
+    for (int y = top; y >= low; y--)
+    {
+        int3 v = int3((int)box.x + id.x, y, (int)box.z + id.y);
+        int local = y - (int)box.y;
+        if (local < 0 || local >= TALL) continue;
+        int3 cell = Wrap(v);
+        if (y == top) Fill(FaceCell(cell, 2), PackSurface(color, 0));
+        if (n.y < 0.8 || y < top) { Fill(FaceCell(cell, n.x >= 0 ? 0 : 1), PackSurface(color, 0)); Fill(FaceCell(cell, n.z >= 0 ? 4 : 5), PackSurface(color, 0)); }
+    }
+}
+
+// Takes the finished draft over. Light of a voxel that was in the box before stays.
+[numthreads(4, 4, 4)]
+void Commit(uint3 id : SV_DispatchThreadID)
+{
+    int3 cell = int3(id.x, id.y + _Level * TALL, id.z);
+    int3 low = (int3)_LabLevel[_Level].xyz;
+    int3 v = low + Wrap((int3)id - low);
+    int3 old = v - (int3)_OldBox.xyz;
+    bool fresh = _OldBox.w == 0 || any(old < 0) || any(old >= int3(SIDE, TALL, SIDE));
+    uint any1 = 0;
+    for (int f = 0; f < 6; f++)
+    {
+        uint s = _DraftIn[FaceCell(id, f)];
+        int3 to = FaceCell(cell, f);
+        _SurfaceOut[to] = s;
+        any1 |= s;
+        if (fresh || s == 0) _LightOut[to] = 0;
+    }
+    _FullOut[cell] = any1 != 0;
+}
+
+[numthreads(4, 4, 4)]
+void Bricks(uint3 id : SV_DispatchThreadID)
+{
+    uint any1 = 0;
+    int3 base = int3(id.x, id.y + _Level * TALL / BRICK, id.z);
+    for (int i = 0; i < 64; i++) any1 |= _LabFull[base * BRICK + int3(i & 3, i >> 2 & 3, i >> 4)];
+    _BrickOut[base] = any1;
+}
+
