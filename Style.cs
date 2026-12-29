@@ -27,7 +27,8 @@ internal static class Style
     // Roofs are seen at a flat angle. Polished, they would show the blue of the sky instead of their own colour.
     private static readonly Regex Metals = new("^metal_|^metal (?!warehouse)|dullgold", RegexOptions.IgnoreCase);
 
-    private static readonly Dictionary<int, (Material M, float Before)> Changed = new();
+    private static readonly Dictionary<int, (Material M, float Before, float Now, float MetalBefore, float MetalNow)> Changed = new();
+    private static bool _wide;
     private static readonly HashSet<int> Seen = new();
     private static readonly Dictionary<int, (Light L, LightShadows Before, float Near, float Strength)> Shaded = new();
     private static float _next;
@@ -51,6 +52,8 @@ internal static class Style
 
     internal static void Tick(bool on, Vector3 at)
     {
+        bool wide = Lab.V("surfaces") > 0;
+        if (wide != _wide) { Restore(); _wide = wide; _next = 0; }
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + 1;
         try
@@ -118,6 +121,7 @@ internal static class Style
 
     private static void Polish()
     {
+        if (_wide) { PolishAll(); return; }
         int before = Changed.Count;
         foreach (var m in Scene.Known.Values)
         {
@@ -127,18 +131,77 @@ internal static class Style
             if (now > 0.45f || (!metal && !floor)) continue;
             // A map would scale the mark, and the shaders would no longer know it.
             if (floor && m.HasProperty("_MetallicGlossMap") && m.GetTexture("_MetallicGlossMap") != null) continue;
-            Changed[m.GetInstanceID()] = (m, now);
-            m.SetFloat("_Smoothness", metal ? 0.62f : Mark);
+            Put(m, now, metal ? 0.62f : Mark);
         }
         if (Changed.Count != before) Core.Log.Msg($"style: {Changed.Count} floors and metals polished: " + string.Join(", ", Changed.Values.Skip(before).Take(25).Select(c => c.M.name)));
     }
 
+    private static void Put(Material m, float before, float now, float metalBefore = -1, float metalNow = -1)
+    {
+        Changed[m.GetInstanceID()] = (m, before, now, metalBefore, metalNow);
+        m.SetFloat("_Smoothness", now);
+        if (metalNow >= 0) m.SetFloat("_Metallic", metalNow);
+    }
+
+    // How many materials of each kind there are and how many of them were changed, for the log.
+    private static readonly SortedDictionary<Kind, (int All, int Changed)> Kinds = new();
+    private static int _made, _mapped;
+
+    /// <summary>
+    /// The pass over all materials: every one gets the shine of what it is made of, see <see cref="Surfaces"/>. Left alone are
+    /// materials with a map of their own for the shine, clear ones, and those made while the game runs. The latter are lamps
+    /// that switch, painted cars and nearly everything of other mods.
+    /// </summary>
+    private static void PolishAll()
+    {
+        bool any = false;
+        foreach (var m in Scene.Known.Values)
+        {
+            if (m == null || !Seen.Add(m.GetInstanceID()) || !m.HasProperty("_Smoothness")) continue;
+            any = true;
+            if (m.GetInstanceID() < 0) { _made++; continue; }
+            if (Has(m, "_MetallicGlossMap") || Has(m, "_Metallic_Map") || Is(m, "_SmoothnessTextureChannel") || Is(m, "_Surface")) { _mapped++; continue; }
+            var kind = Surfaces.Of(m.name, TextureOf(m));
+            var (smooth, metal, raise) = kind == Kind.Floor ? (Mark, -1, true) : Surfaces.Values(kind);
+            var count = Kinds.TryGetValue(kind, out var c) ? c : default;
+            count.All++;
+            float now = m.GetFloat("_Smoothness"), metalNow = m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : -1;
+            // A floor that already shines more than a little keeps what the game gave it.
+            bool change = smooth >= 0 && (kind == Kind.Floor ? now <= 0.45f : raise ? now < smooth - 0.005f : now > smooth + 0.005f);
+            if (change)
+            {
+                bool more = metal >= 0 && metalNow >= 0 && metalNow < metal;
+                Put(m, now, smooth, metalNow, more ? metal : -1);
+                count.Changed++;
+            }
+            Kinds[kind] = count;
+        }
+        if (any) Core.Log.Msg($"surfaces: {Changed.Count} materials set, {_mapped} with maps or clear and {_made} made at run time left alone; " + string.Join(", ", Kinds.Select(k => $"{k.Key} {k.Value.Changed}/{k.Value.All}")));
+    }
+
+    private static bool Has(Material m, string map) => m.HasProperty(map) && m.GetTexture(map) != null;
+    private static bool Is(Material m, string flag) => m.HasProperty(flag) && m.GetFloat(flag) > 0.5f;
+
+    private static string TextureOf(Material m)
+    {
+        foreach (string slot in new[] { "_BaseMap", "_DiffuseTexture" })
+            if (Has(m, slot)) return m.GetTexture(slot).name;
+        return "";
+    }
+
     private static void Restore()
     {
+        Seen.Clear(); Kinds.Clear(); _made = _mapped = 0;
         if (Changed.Count == 0) return;
-        foreach (var (m, before) in Changed.Values) if (m != null) m.SetFloat("_Smoothness", before);
+        // Only what still has our value: anything else was set by the game or another mod in the meantime.
+        foreach (var c in Changed.Values)
+        {
+            if (c.M == null) continue;
+            if (Mathf.Abs(c.M.GetFloat("_Smoothness") - c.Now) < 0.001f) c.M.SetFloat("_Smoothness", c.Before);
+            if (c.MetalNow >= 0 && Mathf.Abs(c.M.GetFloat("_Metallic") - c.MetalNow) < 0.001f) c.M.SetFloat("_Metallic", c.MetalBefore);
+        }
         Core.Log.Msg($"style: {Changed.Count} materials are as before");
-        Changed.Clear(); Seen.Clear();
+        Changed.Clear();
     }
 
     // Lamps the game shades itself. It takes the shadow away when they are far off, so the lamp alone does not tell.
