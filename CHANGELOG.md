@@ -3,6 +3,13 @@
 All notable changes to Radiance are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- With Snitch 2.4.0 or newer installed, Create report also has your Radiance settings and the spot you are looking at.
+- The report names any part of the effect your graphics card does not support.
+
 ## [1.0.2] - 2026-12-29
 
 ### Fixed
