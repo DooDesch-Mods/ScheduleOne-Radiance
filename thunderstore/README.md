@@ -18,7 +18,8 @@
 - **Light with colour:** Light bounces off walls and floors and takes their colour with it. Point your flashlight at something red at night and the ground next to it turns red too.
 - **Reflections:** Polished floors, windows and water mirror what is around them.
 - **Wet streets:** When it rains, the pavement shines under the street lamps.
-- **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden. Nights stay as dark as they are.
+- **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden.
+- **Nights:** They stay dark, only a touch brighter than before, and street lamps show up in the water.
 - **Your choice:** Off, Low, Medium, High and Ultra, right in the game's graphics settings.
 
 ![Without and with Radiance](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/dealership.jpg)
@@ -58,7 +59,8 @@ A weaker card can lose more.
 
 ## Good to know
 
-- Other players in co-op do not need it. It saves nothing in your savegame.
+- It only changes your own picture, so other players in co-op should not need it. I have not tested it in co-op.
+- It saves nothing in your savegame.
 - Moving cars show up late or blurry in reflections. Parked ones are fine.
 - It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
 - I only tested on an AMD RX 7900 XTX with DirectX 11. DirectX 12 and other cards are untested. If something looks wrong, tell me which card you have.

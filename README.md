@@ -20,7 +20,8 @@
 - **Light with colour:** Light bounces off walls and floors and takes their colour with it. Point your flashlight at something red at night and the ground next to it turns red too.
 - **Reflections:** Polished floors, windows and water mirror what is around them.
 - **Wet streets:** When it rains, the pavement shines under the street lamps.
-- **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden. Nights stay as dark as they are.
+- **Stronger sun:** Days are brighter and houses in the shade keep their colours. A low sun turns golden.
+- **Nights:** They stay dark, only a touch brighter than before, and street lamps show up in the water.
 - **Your choice:** Off, Low, Medium, High and Ultra, right in the game's graphics settings.
 
 ## Screenshots
@@ -29,12 +30,12 @@ Left without, right with Radiance on Ultra.
 
 | | |
 |---|---|
-| ![dealership](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/dealership.jpg) | ![harbour](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/harbour.jpg) |
-| The car dealership, without and with Radiance. | The harbour at noon. |
-| ![parking-lot](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/parking-lot.jpg) | ![sunset](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/sunset.jpg) |
-| A parking lot at noon. The chrome car comes from my mod Chassis. | The waterfront before sunset. |
+| ![dealership](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/dealership.jpg) | ![parking-lot](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/parking-lot.jpg) |
+| The car dealership, without and with Radiance. | A parking lot at noon. The chrome car comes from my mod Chassis. |
 | ![casino](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/casino.jpg) | ![rain](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/rain.jpg) |
 | The casino at night. | Rain at the waterfront. |
+| ![night](https://raw.githubusercontent.com/DooDesch-Mods/ScheduleOne-Radiance/main/docs/img/night.jpg) |
+| The waterfront at night. |
 
 ## Settings
 
@@ -83,7 +84,8 @@ Put `Radiance.dll` into the game's `Mods` folder. To remove Radiance, delete tha
 
 ## Good to know
 
-- Other players in co-op do not need it. It saves nothing in your savegame.
+- It only changes your own picture, so other players in co-op should not need it. I have not tested it in co-op.
+- It saves nothing in your savegame.
 - Moving cars show up late or blurry in reflections. Parked ones are fine.
 - It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
 - I only tested on an AMD RX 7900 XTX with DirectX 11. DirectX 12 and other cards are untested. If something looks wrong, tell me which card you have.
