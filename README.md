@@ -95,6 +95,21 @@ Put `Radiance.dll` into the game's `Mods` folder. To remove Radiance, delete tha
 - It stays off in my mod Backrooms, which has its own lighting. I have not tested the two together on 0.4.9f5 yet.
 - English, German, French, Spanish, Italian, Japanese, Portuguese and Chinese.
 
+## Build it yourself
+
+You need Windows, the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), and Schedule I with MelonLoader and
+this mod's requirements installed. Start the game once with them, then run this in an empty folder:
+
+```powershell
+git clone https://github.com/DooDesch-Mods/ScheduleOne-Stash Stash
+git clone https://github.com/DooDesch-Mods/ScheduleOne-Radiance
+powershell -ExecutionPolicy Bypass -File Stash/tools/copy-game-libs.ps1 -GameRoot "C:\Program Files (x86)\Steam\steamapps\common\Schedule I"
+dotnet build ScheduleOne-Radiance -c Release
+```
+
+The DLL is in `ScheduleOne-Radiance/bin/Release/net6.0/`. [Stash](https://github.com/DooDesch-Mods/ScheduleOne-Stash) holds the build files my mods share, and the
+script copies the DLLs you need out of your own game. Pull requests are welcome.
+
 ## For developers
 
 - `Scene.cs` collects the world as voxels, `Lamps.cs` the lamps, `Picture.cs` draws, `Style.cs` holds the look and `Levels.cs` the steps.
